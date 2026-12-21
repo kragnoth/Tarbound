@@ -19,9 +19,9 @@ public final class ModItems {
 
     public static final DeferredItem<BlockItem> SCRYING_FONT = ITEMS.registerSimpleBlockItem("scrying_font", ModBlocks.SCRYING_FONT);
 
-    public static final DeferredItem<ReliquaryItem> RELIQUARY = ITEMS.registerItem("reliquary", p -> new ReliquaryItem(ModBlocks.RELIQUARY.get(), p));
+    public static final DeferredItem<ReliquaryItem> RELIQUARY = ITEMS.registerItem("reliquary", p -> new ReliquaryItem(ModBlocks.RELIQUARY.get(), p.useBlockDescriptionPrefix()));
 
-    public static final DeferredItem<TarAntennaItem> TAR_ANTENNA = ITEMS.registerItem("tar_antenna", p -> new TarAntennaItem(ModBlocks.TAR_ANTENNA.get(), p));
+    public static final DeferredItem<TarAntennaItem> TAR_ANTENNA = ITEMS.registerItem("tar_antenna", p -> new TarAntennaItem(ModBlocks.TAR_ANTENNA.get(), p.useBlockDescriptionPrefix()));
 
     /** Rendered animal fat; pigs and cows drop it. Candle wax, like honeycomb. */
     public static final DeferredItem<Item> TALLOW = ITEMS.registerSimpleItem("tallow");
@@ -46,22 +46,22 @@ public final class ModItems {
     public static final DeferredItem<BucketItem> ESSENCE_BUCKET = ITEMS.registerItem("essence_of_the_void_bucket", p -> new BucketItem(ModFluids.ESSENCE.get(),
             p.craftRemainder(Items.BUCKET).stacksTo(1)));
 
-    public static final DeferredItem<com.tarbound.item.TarConduitItem> TAR_SOAKED_LOG = ITEMS.registerItem("tar_soaked_log", p -> new com.tarbound.item.TarConduitItem(ModBlocks.TAR_SOAKED_LOG.get(), p));
-    public static final DeferredItem<com.tarbound.item.TarConduitItem> TAR_SOAKED_PLANKS = ITEMS.registerItem("tar_soaked_planks", p -> new com.tarbound.item.TarConduitItem(ModBlocks.TAR_SOAKED_PLANKS.get(), p));
+    public static final DeferredItem<com.tarbound.item.TarConduitItem> TAR_SOAKED_LOG = ITEMS.registerItem("tar_soaked_log", p -> new com.tarbound.item.TarConduitItem(ModBlocks.TAR_SOAKED_LOG.get(), p.useBlockDescriptionPrefix()));
+    public static final DeferredItem<com.tarbound.item.TarConduitItem> TAR_SOAKED_PLANKS = ITEMS.registerItem("tar_soaked_planks", p -> new com.tarbound.item.TarConduitItem(ModBlocks.TAR_SOAKED_PLANKS.get(), p.useBlockDescriptionPrefix()));
 
-    public static final DeferredItem<com.tarbound.item.OssuaryItem> OSSUARY = ITEMS.registerItem("ossuary", p -> new com.tarbound.item.OssuaryItem(ModBlocks.OSSUARY.get(), p));
+    public static final DeferredItem<com.tarbound.item.OssuaryItem> OSSUARY = ITEMS.registerItem("ossuary", p -> new com.tarbound.item.OssuaryItem(ModBlocks.OSSUARY.get(), p.useBlockDescriptionPrefix()));
 
-    public static final DeferredItem<com.tarbound.item.ShadeItem> SHADE = ITEMS.registerItem("shade", p -> new com.tarbound.item.ShadeItem(ModBlocks.SHADE.get(), p));
+    public static final DeferredItem<com.tarbound.item.ShadeItem> SHADE = ITEMS.registerItem("shade", p -> new com.tarbound.item.ShadeItem(ModBlocks.SHADE.get(), p.useBlockDescriptionPrefix()));
 
-    public static final DeferredItem<com.tarbound.item.TransientAntennaItem> TRANSIENT_ANTENNA = ITEMS.registerItem("transient_antenna", p -> new com.tarbound.item.TransientAntennaItem(ModBlocks.TRANSIENT_ANTENNA.get(), p));
+    public static final DeferredItem<com.tarbound.item.TransientAntennaItem> TRANSIENT_ANTENNA = ITEMS.registerItem("transient_antenna", p -> new com.tarbound.item.TransientAntennaItem(ModBlocks.TRANSIENT_ANTENNA.get(), p.useBlockDescriptionPrefix()));
 
-    public static final DeferredItem<com.tarbound.item.PitchCaskItem> PITCH_CASK = ITEMS.registerItem("pitch_cask", p -> new com.tarbound.item.PitchCaskItem(ModBlocks.PITCH_CASK.get(), p.stacksTo(16)));
+    public static final DeferredItem<com.tarbound.item.PitchCaskItem> PITCH_CASK = ITEMS.registerItem("pitch_cask", p -> new com.tarbound.item.PitchCaskItem(ModBlocks.PITCH_CASK.get(), p.useBlockDescriptionPrefix().stacksTo(16)));
 
     /** A mob head with a candle burning on it: fed to a Shade, it raises its rank by one. */
     public static final DeferredItem<net.minecraft.world.item.StandingAndWallBlockItem> VOTIVE_SKULL = ITEMS.registerItem("votive_skull", p -> new net.minecraft.world.item.StandingAndWallBlockItem(ModBlocks.VOTIVE_SKULL.get(), ModBlocks.VOTIVE_WALL_SKULL.get(),
                     net.minecraft.core.Direction.DOWN, p.stacksTo(16)));
 
-    public static final DeferredItem<BlockItem> VOTIVE_RACK = ITEMS.registerItem("votive_rack", p -> new BlockItem(ModBlocks.VOTIVE_RACK.get(), p) {
+    public static final DeferredItem<BlockItem> VOTIVE_RACK = ITEMS.registerItem("votive_rack", p -> new BlockItem(ModBlocks.VOTIVE_RACK.get(), p.useBlockDescriptionPrefix()) {
         @Override
         public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
             lines.accept(net.minecraft.network.chat.Component.translatable("item.tarbound.votive_rack.tip")
@@ -70,7 +70,7 @@ public final class ModItems {
     });
 
     public static final DeferredItem<BlockItem> WEEPING_SEEP = ITEMS.registerItem("weeping_seep", p -> new BlockItem(ModBlocks.WEEPING_SEEP.get(),
-            p) {
+            p.useBlockDescriptionPrefix()) {
         @Override
         public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
             lines.accept(net.minecraft.network.chat.Component.translatable("item.tarbound.weeping_seep.tip")
@@ -79,7 +79,7 @@ public final class ModItems {
     });
 
     public static final DeferredItem<BlockItem> BOTTOMLESS_SEEP = ITEMS.registerItem("bottomless_seep", p -> new BlockItem(ModBlocks.BOTTOMLESS_SEEP.get(),
-            p.rarity(net.minecraft.world.item.Rarity.EPIC)) {
+            p.useBlockDescriptionPrefix().rarity(net.minecraft.world.item.Rarity.EPIC)) {
         @Override
         public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
             lines.accept(net.minecraft.network.chat.Component.translatable("item.tarbound.bottomless_seep.tip")
