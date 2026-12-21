@@ -23,15 +23,15 @@ public class ShadeItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
         RadioTuning.appendTuning(stack, tooltip);
         int rank = Math.max(1, stack.getOrDefault(com.tarbound.registry.ModDataComponents.SHADE_RANK.get(), 1));
-        tooltip.add(Component.translatable("tooltip.tarbound.shade.rank", rank, com.tarbound.block.ShadeBlockEntity.capacityOf(rank))
+        tooltip.accept(Component.translatable("tooltip.tarbound.shade.rank", rank, com.tarbound.block.ShadeBlockEntity.capacityOf(rank))
                 .withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.tarbound.shade.what").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("tooltip.tarbound.shade.one").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.shade.what").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.shade.one").withStyle(ChatFormatting.DARK_GRAY));
         if (rank < com.tarbound.block.ShadeBlockEntity.MAX_RANK) {
-            tooltip.add(Component.translatable("tooltip.tarbound.shade.upgrade").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.accept(Component.translatable("tooltip.tarbound.shade.upgrade").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 }

@@ -9,22 +9,22 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import mezz.jei.api.constants.RecipeTypes;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Loaded by JEI only; nothing else references this package. */
 @JeiPlugin
 public class TarboundJeiPlugin implements IModPlugin {
-    private static final ResourceLocation UID = Tarbound.id("jei_plugin");
+    private static final Identifier UID = Tarbound.id("jei_plugin");
 
     static IJeiRuntime runtime;
 
     @Override
-    public ResourceLocation getPluginUid() {
+    public Identifier getPluginUid() {
         return UID;
     }
 
@@ -34,7 +34,7 @@ public class TarboundJeiPlugin implements IModPlugin {
 
         // Every other recipe type gets a machine-fill handler; it only shows its button when a bound
         // machine is a catalyst for that type.
-        Set<RecipeType<?>> types = new LinkedHashSet<>(List.of(
+        Set<IRecipeType<?>> types = new LinkedHashSet<>(List.of(
                 RecipeTypes.SMELTING, RecipeTypes.BLASTING, RecipeTypes.SMOKING, RecipeTypes.CAMPFIRE_COOKING));
         try {
             registration.getJeiHelpers().getAllRecipeTypes().forEach(types::add);
@@ -42,7 +42,7 @@ public class TarboundJeiPlugin implements IModPlugin {
             Tarbound.LOGGER.warn("Couldn't list JEI recipe types; machine fill limited to vanilla cooking", e);
         }
         types.remove(RecipeTypes.CRAFTING);
-        for (RecipeType<?> type : types) {
+        for (IRecipeType<?> type : types) {
             registerMachineHandler(registration, type);
         }
 
@@ -50,13 +50,13 @@ public class TarboundJeiPlugin implements IModPlugin {
         registration.addUniversalRecipeTransferHandler(new LecternTransferHandler(registration.getTransferHelper()));
     }
 
-    private static <R> void registerMachineHandler(IRecipeTransferRegistration registration, RecipeType<R> type) {
+    private static <R> void registerMachineHandler(IRecipeTransferRegistration registration, IRecipeType<R> type) {
         registration.addRecipeTransferHandler(new MachineTransferHandler<>(type, registration.getTransferHelper()), type);
     }
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(ModItems.SCRYING_FONT.get().getDefaultInstance(), RecipeTypes.CRAFTING);
+        registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.SCRYING_FONT.get().getDefaultInstance());
     }
 
     @Override

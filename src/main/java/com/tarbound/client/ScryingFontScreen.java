@@ -10,7 +10,7 @@ import com.tarbound.net.TrayPayload;
 import com.tarbound.net.JobActionPayload;
 import com.tarbound.net.StandingTogglePayload;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import com.tarbound.contract.ContractData;
@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -216,9 +216,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     private int machineScroll;
 
     public ScryingFontScreen(ScryingFontMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        this.imageWidth = IMAGE_WIDTH;
-        this.imageHeight = IMAGE_HEIGHT;
+        super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT);
     }
 
     @Override
@@ -763,12 +761,12 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             }
         }
         if (menu.clientVersion() != seenVersion) {
-            if (hasShiftDown() && !view.isEmpty()) {
+            if (net.minecraft.client.Minecraft.getInstance().hasShiftDown() && !view.isEmpty()) {
                 refreshFrozen(); // shift held: counts update, but nothing moves
             } else {
                 rebuildView();
             }
-        } else if (frozen && !hasShiftDown()) {
+        } else if (frozen && !net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {
             rebuildView(); // shift let go: sort again
         }
         if (menu.clientTrayVersion() != seenTrayVersion) {
@@ -778,12 +776,12 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // EMI turns its hotkeys (R, U, A...) off on any screen with an "active" text box, focused or not,
         // so the search box only counts as active while you're typing in it. Clicks on it are caught in
         // mouseClicked by position instead.
         searchBox.active = searchBox.isFocused();
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (!menu.clientCanCraft()) {
             renderCraftingLocked(g);
         }
@@ -795,7 +793,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             return;
         }
         if (overCancelAll(mouseX, mouseY)) {
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable(cancelAllArmed() ? "gui.tarbound.jobs.cancel_all_confirm" : "gui.tarbound.jobs.cancel_all", jobs().size())
                             .withStyle(ChatFormatting.RED),
                     Component.translatable("gui.tarbound.jobs.cancel_all_note").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
@@ -815,11 +813,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                     .withStyle(r.view().paused() ? ChatFormatting.GOLD : ChatFormatting.GREEN));
             lines.add(Component.translatable(r.view().paused() ? "gui.tarbound.standing.resume_hint" : "gui.tarbound.standing.pause_hint")
                     .withStyle(ChatFormatting.DARK_GRAY));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
         if (overJobsTab(mouseX, mouseY)) {
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("gui.tarbound.jobs.tab", jobs().size()),
                     Component.translatable(pane == Pane.JOBS ? "gui.tarbound.machines.close" : "gui.tarbound.jobs.open")
                             .withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
@@ -838,7 +836,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             if (hoveredJobCancel(mouseX, mouseY) >= 0) {
                 lines.add(Component.translatable("gui.tarbound.order.cancel").withStyle(ChatFormatting.RED));
             }
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
         if (jobRow >= 0) {
@@ -862,11 +860,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             if (hoveredJobCancel(mouseX, mouseY) >= 0) {
                 lines.add(Component.translatable(j.order() != 0 ? "gui.tarbound.order.cancel" : "gui.tarbound.job.cancel").withStyle(ChatFormatting.RED));
             }
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
         if (!menu.getCarried().isEmpty()) {
-            renderTooltip(g, mouseX, mouseY);
+            extractTooltip(g, mouseX, mouseY);
             return;
         }
 
@@ -880,7 +878,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                     lines.add(Component.translatable(e.count() == 0 ? "gui.tarbound.craft.hint_ghost" : "gui.tarbound.craft.hint", c.machineName())
                             .withStyle(ChatFormatting.AQUA));
                 }
-                g.renderComponentTooltip(font, lines, mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                 return;
             }
             List<Component> lines = new ArrayList<>(getTooltipFromContainerItem(e.proto()));
@@ -891,7 +889,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 lines.add(Component.translatable(e.count() == 0 ? "gui.tarbound.craft.hint_ghost" : "gui.tarbound.craft.hint", c.machineName())
                         .withStyle(ChatFormatting.AQUA));
             }
-            g.renderTooltip(font, lines, e.proto().getTooltipImage(), e.proto(), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, lines, e.proto().getTooltipImage(), e.proto(), mouseX, mouseY);
             return;
         }
 
@@ -901,7 +899,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             lines.add(Component.translatable("gui.tarbound.machines.tab", machines().size()));
             lines.add(Component.translatable(pane == Pane.MACHINES ? "gui.tarbound.machines.close" : "gui.tarbound.machines.open")
                     .withStyle(ChatFormatting.DARK_GRAY));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
 
@@ -913,7 +911,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             lines.add(Component.translatable("gui.tarbound.tank.amount", String.format(Locale.ROOT, "%,d", t.fluid().getAmount()),
                     String.format(Locale.ROOT, "%,d", t.capacity())).withStyle(ChatFormatting.GOLD));
             lines.add(Component.translatable("gui.tarbound.tank.hint").withStyle(ChatFormatting.DARK_GRAY));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
         SlotHit hit = hoveredMachineSlot(mouseX, mouseY);
@@ -921,7 +919,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             ItemStack stack = hit.machine().slots().get(hit.slot());
             List<Component> lines = new ArrayList<>(stack.isEmpty() ? List.of() : getTooltipFromContainerItem(stack));
             lines.add(roleLabel(hit.machine().roles()[hit.slot()]));
-            g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
             return;
         }
 
@@ -944,7 +942,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                     .withStyle(ChatFormatting.DARK_GRAY));
             lines.add(Component.translatable(m.pos().equals(MachineHighlight.target())
                     ? "gui.tarbound.machine.highlighted" : "gui.tarbound.machine.highlight").withStyle(ChatFormatting.DARK_AQUA));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
 
@@ -954,12 +952,12 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             {
                 lines.add(Component.translatable("gui.tarbound.unbound", tray.unbound()).withStyle(ChatFormatting.GOLD));
             }
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
         }
 
         if (overSpiritMeter(mouseX, mouseY)) {
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("gui.tarbound.spirit.meter", menu.clientSpirit(), menu.clientSpiritCapacity())
                             .withStyle(menu.clientSpirit() > 0 ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE),
                     Component.translatable(menu.clientSpirit() > 0 ? "gui.tarbound.spirit.what" : "gui.tarbound.spirit.hungry")
@@ -968,7 +966,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             return;
         }
         if (overCandle(mouseX, mouseY)) {
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable(menu.clientBurnFromPool() ? "gui.tarbound.spirit.pool_on" : "gui.tarbound.spirit.pool_off")
                             .withStyle(menu.clientBurnFromPool() ? ChatFormatting.GOLD : ChatFormatting.GRAY),
                     Component.translatable("gui.tarbound.spirit.pool_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
@@ -976,15 +974,15 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         }
         if (!menu.clientCanCraft() && (in(mouseX, mouseY, leftPos + CRAFT_X - 1, topPos + CRAFT_Y - 1, 54, 54)
                 || in(mouseX, mouseY, leftPos + RESULT_X - 5, topPos + RESULT_Y - 5, 26, 26))) {
-            g.renderTooltip(font, Component.translatable("gui.tarbound.no_crafting_table"), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.translatable("gui.tarbound.no_crafting_table"), mouseX, mouseY);
             return;
         }
 
-        renderTooltip(g, mouseX, mouseY);
+        extractTooltip(g, mouseX, mouseY);
     }
 
     /** The Spirit meter (a flame filling from the bottom) and the candle button. Hidden with costs off. */
-    private void renderSpirit(GuiGraphics g, int x, int y) {
+    private void renderSpirit(GuiGraphicsExtractor g, int x, int y) {
         if (!menu.clientSpiritCosts()) {
             return;
         }
@@ -999,16 +997,15 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             g.fill(mx, my + METER_H - 1 - i, mx + METER_W, my + METER_H - i, 0xFF000000 | r << 16 | gg << 8 | b);
         }
         if (menu.clientSpirit() <= 0) {
-            g.drawString(font, "!", mx + 2, my + METER_H / 2 - 4, C_WARN, false);
+            g.text(font, "!", mx + 2, my + METER_H / 2 - 4, C_WARN, false);
         }
         int cx = x + CANDLE_X, cy = y + CANDLE_Y;
         inset(g, cx - 1, cy - 1, 18, 18);
-        g.renderItem(new ItemStack(Items.CANDLE), cx, cy);
+        g.item(new ItemStack(Items.CANDLE), cx, cy);
         if (!menu.clientBurnFromPool()) {
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 210);
+            g.pose().pushMatrix();
             g.fill(cx, cy, cx + 16, cy + 16, 0xA0171311); // snuffed
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
     }
 
@@ -1030,24 +1027,22 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     /** Grey out the grid and show a ghost crafting table where the result would be. */
-    private void renderCraftingLocked(GuiGraphics g) {
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 260);
+    private void renderCraftingLocked(GuiGraphicsExtractor g) {
+        g.pose().pushMatrix();
         g.fill(leftPos + CRAFT_X - 1, topPos + CRAFT_Y - 1, leftPos + CRAFT_X + 53, topPos + CRAFT_Y + 53, 0xB0100D0B);
         g.fill(leftPos + RESULT_X - 4, topPos + RESULT_Y - 4, leftPos + RESULT_X + 20, topPos + RESULT_Y + 20, 0xB0100D0B);
-        g.pose().popPose();
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 100);
-        g.renderItem(new ItemStack(Items.CRAFTING_TABLE), leftPos + RESULT_X, topPos + RESULT_Y);
-        g.pose().popPose();
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 300);
+        g.pose().popMatrix();
+        g.pose().pushMatrix();
+        g.item(new ItemStack(Items.CRAFTING_TABLE), leftPos + RESULT_X, topPos + RESULT_Y);
+        g.pose().popMatrix();
+        g.pose().pushMatrix();
         g.fill(leftPos + RESULT_X, topPos + RESULT_Y, leftPos + RESULT_X + 16, topPos + RESULT_Y + 16, 0x90100D0B);
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractBackground(g, mouseX, mouseY, partialTick); // 26.1: the dimmed world behind the GUI
         if (pane == Pane.MACHINES) {
             renderPopout(g, mouseX, mouseY);
         } else if (pane == Pane.JOBS) {
@@ -1059,7 +1054,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         renderMainPanel(g, mouseX, mouseY);
     }
 
-    private void renderMainPanel(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderMainPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
         panel(g, x, y, imageWidth, imageHeight);
@@ -1103,51 +1098,47 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             if (e.isFluid()) {
                 renderFluid(g, e.fluid(), ix, iy, 16, 16);
                 if (e.count() == 0) {
-                    g.pose().pushPose();
-                    g.pose().translate(0, 0, 210);
+                    g.pose().pushMatrix();
                     g.fill(ix, iy, ix + 16, iy + 16, 0x9A171311); // ghost: only a contract makes it
-                    g.pose().popPose();
+                    g.pose().popMatrix();
                 } else {
                     drawCount(g, Math.max(2, e.count()), ix, iy, formatCount(e.count()));
                 }
                 if (craftables.containsKey(key(e))) {
-                    g.pose().pushPose();
-                    g.pose().translate(0, 0, 220);
+                    g.pose().pushMatrix();
                     g.fill(ix, iy, ix + 3, iy + 1, C_SPIRIT);
                     g.fill(ix, iy, ix + 1, iy + 3, C_SPIRIT);
-                    g.pose().popPose();
+                    g.pose().popMatrix();
                 }
                 if (index == hovered) {
-                    renderSlotHighlight(g, ix, iy, 0);
+                    g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
                 }
                 continue;
             }
             boolean craftable = craftables.containsKey(ItemKey.of(e.proto()));
-            g.renderItem(e.proto(), ix, iy);
+            g.item(e.proto(), ix, iy);
             if (e.count() == 0) {
                 // Ghost: nothing in the pool, but a contract can make it.
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 210);
+                g.pose().pushMatrix();
                 g.fill(ix, iy, ix + 16, iy + 16, 0x9A171311);
-                g.pose().popPose();
+                g.pose().popMatrix();
             } else {
                 drawCount(g, e.count(), ix, iy);
             }
             if (craftable) {
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 220);
+                g.pose().pushMatrix();
                 g.fill(ix, iy, ix + 3, iy + 1, C_SPIRIT);
                 g.fill(ix, iy, ix + 1, iy + 3, C_SPIRIT);
-                g.pose().popPose();
+                g.pose().popMatrix();
             }
             if (index == hovered) {
-                renderSlotHighlight(g, ix, iy, 0);
+                g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
             }
         }
     }
 
     /** The Reliquary tab hanging off the right edge: opens/closes the machine window. */
-    private void renderTab(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderTab(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = tabX();
         int y = topPos + TAB_Y;
         panel(g, x, y, TAB_W, TAB_H);
@@ -1158,18 +1149,17 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         if (overTab(mouseX, mouseY)) {
             g.fill(x + 3, y + 3, x + TAB_W - 3, y + TAB_H - 3, 0x20FFFFFF);
         }
-        g.renderItem(new ItemStack(ModItems.RELIQUARY.get()), x + 4, y + 4);
+        g.item(new ItemStack(ModItems.RELIQUARY.get()), x + 4, y + 4);
         int n = machines().size();
         if (n > 0) {
             String count = Integer.toString(n);
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 200);
-            g.drawString(font, count, x + TAB_W - 3 - font.width(count), y + TAB_H - 10, C_SPIRIT, true);
-            g.pose().popPose();
+            g.pose().pushMatrix();
+            g.text(font, count, x + TAB_W - 3 - font.width(count), y + TAB_H - 10, C_SPIRIT, true);
+            g.pose().popMatrix();
         }
     }
 
-    private void renderPopout(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderPopout(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = popX();
         int y = topPos;
         panel(g, x, y, POP_W, POP_H);
@@ -1178,16 +1168,16 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
 
         // Title: "Machines (N)", ! for unbound machines
         String title = Component.translatable("gui.tarbound.machines.title", list.size()).getString();
-        g.drawString(font, title, x + 8, y + 6, C_TEXT, false);
+        g.text(font, title, x + 8, y + 6, C_TEXT, false);
         if (tray != null && tray.unbound() > 0) {
-            g.drawString(font, "!", x + 8 + font.width(title) + 3, y + 6, C_MACHINE, false);
+            g.text(font, "!", x + 8 + font.width(title) + 3, y + 6, C_MACHINE, false);
         }
 
         inset(g, x + 5, y + VIEW_Y - 1, POP_SCROLL_X - 6, VIEW_H + 2);
         if (list.isEmpty()) {
-            g.drawString(font, Component.translatable("gui.tarbound.machines.none").getString(), x + 10, y + VIEW_Y + 6, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.machines.none").getString(), x + 10, y + VIEW_Y + 6, C_TEXT_DIM, false);
             for (var line : font.split(Component.translatable("gui.tarbound.machines.none2"), POP_SCROLL_X - 16)) {
-                g.drawString(font, line, x + 10, y + VIEW_Y + 17, C_TEXT_DIM, false);
+                g.text(font, line, x + 10, y + VIEW_Y + 17, C_TEXT_DIM, false);
             }
         }
 
@@ -1208,9 +1198,9 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 g.fill(x + 6, by, x + POP_SCROLL_X - 1, by + HDR_H, isSel ? C_ROW_SELECTED : C_ROW_HOVER);
             }
             ItemStack icon = new ItemStack(m.state().getBlock());
-            g.renderItem(icon.isEmpty() ? new ItemStack(Items.FURNACE) : icon, x + 8, by + 2);
+            g.item(icon.isEmpty() ? new ItemStack(Items.FURNACE) : icon, x + 8, by + 2);
             String name = font.plainSubstrByWidth(m.displayName().getString(), POP_SCROLL_X - 36);
-            g.drawString(font, name, x + 27, by + 6, isSel ? C_TEXT_BRIGHT : C_MACHINE, false);
+            g.text(font, name, x + 27, by + 6, isSel ? C_TEXT_BRIGHT : C_MACHINE, false);
             if (m.spiritFed()) {
                 g.fill(x + POP_SCROLL_X - 6, by + 8, x + POP_SCROLL_X - 4, by + 10, C_SPIRIT);
             }
@@ -1218,7 +1208,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 g.fill(x + POP_SCROLL_X - 6, by + 12, x + POP_SCROLL_X - 4, by + 14, C_ROLE_OUTPUT);
             }
             if (m.pos().equals(MachineHighlight.target())) {
-                g.drawString(font, "◎", x + POP_SCROLL_X - 14, by + 6, 0xFF8CF2FF, false); // highlighted in the world
+                g.text(font, "◎", x + POP_SCROLL_X - 14, by + 6, 0xFF8CF2FF, false); // highlighted in the world
             }
 
             // slots
@@ -1238,11 +1228,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 }
                 ItemStack stack = m.slots().get(i);
                 if (!stack.isEmpty()) {
-                    g.renderItem(stack, sx + 1, sy + 1);
-                    g.renderItemDecorations(font, stack, sx + 1, sy + 1);
+                    g.item(stack, sx + 1, sy + 1);
+                    g.itemDecorations(font, stack, sx + 1, sy + 1);
                 }
                 if (hoveredSlot != null && hoveredSlot.machine() == m && hoveredSlot.slot() == i) {
-                    renderSlotHighlight(g, sx + 1, sy + 1, 0);
+                    g.fill(sx + 1, sy + 1, sx + 1 + 16, sy + 1 + 16, 0x80FFFFFF);
                 }
             }
             // tanks: read-only, filled from the bottom by how full they are
@@ -1261,7 +1251,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 }
                 g.fill(sx + 1, sy + 1, sx + 2, sy + 17, 0x40FFFFFF); // glass edge, so an empty tank reads as a tank
                 if (hoveredTank != null && hoveredTank.machine() == m && hoveredTank.tank() == t) {
-                    renderSlotHighlight(g, sx + 1, sy + 1, 0);
+                    g.fill(sx + 1, sy + 1, sx + 1 + 16, sy + 1 + 16, 0x80FFFFFF);
                 }
             }
             // divider under the block
@@ -1272,8 +1262,8 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, 8, 6, C_TEXT, false);
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, title, 8, 6, C_TEXT, false);
 
         String status;
         int color;
@@ -1289,7 +1279,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             status = Component.translatable("gui.tarbound.antennas_out_of_range", trayNow.outOfRange()).getString();
             color = C_WARN;
         }
-        g.drawString(font, status, imageWidth - 8 - font.width(status), RESULT_Y + 25, color, false);
+        g.text(font, status, imageWidth - 8 - font.width(status), RESULT_Y + 25, color, false);
     }
 
     private List<Component> fluidTooltip(ContentsPayload.Entry e) {
@@ -1307,42 +1297,31 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     /** Draws a fluid's still texture, tinted, as a 16×16 icon. */
-    static void renderFluid(GuiGraphics g, net.neoforged.neoforge.fluids.FluidStack fluid, int x, int y, int w, int h) {
+    static void renderFluid(GuiGraphicsExtractor g, net.neoforged.neoforge.fluids.FluidStack fluid, int x, int y, int w, int h) {
         if (fluid.isEmpty() || w <= 0 || h <= 0) {
             return;
         }
-        var ext = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid.getFluid());
-        ResourceLocation still = ext.getStillTexture(fluid);
-        if (still == null) {
-            return;
-        }
-        var sprite = net.minecraft.client.Minecraft.getInstance()
-                .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS).apply(still);
-        int tint = ext.getTintColor(fluid);
-        float a = ((tint >>> 24) & 0xFF) / 255F;
-        if (a == 0) {
-            a = 1F;
-        }
-        g.blit(x, y, 0, w, h, sprite, ((tint >> 16) & 0xFF) / 255F, ((tint >> 8) & 0xFF) / 255F, (tint & 0xFF) / 255F, a);
+        var sprite = FluidSprites.stillSprite(fluid);
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, x, y, w, h, FluidSprites.tint(fluid));
     }
 
-    private void drawCount(GuiGraphics g, long count, int ix, int iy) {
+    private void drawCount(GuiGraphicsExtractor g, long count, int ix, int iy) {
         if (count <= 1) {
             return;
         }
         drawCount(g, count, ix, iy, formatCount(count));
     }
 
-    private void drawCount(GuiGraphics g, long count, int ix, int iy, String text) {
+    private void drawCount(GuiGraphicsExtractor g, long count, int ix, int iy, String text) {
         float scale = Math.min(1.0F, 16.0F / font.width(text));
         if (scale > 0.75F && text.length() > 3) {
             scale = 0.75F;
         }
-        g.pose().pushPose();
-        g.pose().translate(ix + 17, iy + 17, 200);
-        g.pose().scale(scale, scale, 1.0F);
-        g.drawString(font, text, -font.width(text), -8, 0xFFFFFFFF, true);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().translate(ix + 17, iy + 17);
+        g.pose().scale(scale, scale);
+        g.text(font, text, -font.width(text), -8, 0xFFFFFFFF, true);
+        g.pose().popMatrix();
     }
 
     static String formatCount(long n) {
@@ -1467,11 +1446,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
 
     /** First item in a tag, for an icon. */
     private static ItemStack tagIcon(String tag) {
-        ResourceLocation id = ResourceLocation.tryParse(tag);
+        Identifier id = Identifier.tryParse(tag);
         if (id == null) {
             return new ItemStack(Items.BARRIER);
         }
-        return BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, id))
+        return BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, id))
                 .flatMap(set -> set.stream().findFirst())
                 .map(h -> new ItemStack(h.value()))
                 .orElse(new ItemStack(Items.BARRIER));
@@ -1493,14 +1472,14 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
 
     private void clickCancelAll() {
         if (cancelAllArmed()) {
-            PacketDistributor.sendToServer(JobActionPayload.cancelAll(menu.containerId));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(JobActionPayload.cancelAll(menu.containerId));
             cancelAllArmedUntil = 0;
         } else {
             cancelAllArmedUntil = System.currentTimeMillis() + 3000;
         }
     }
 
-    private void renderCancelAll(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderCancelAll(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (jobs().isEmpty()) {
             return;
         }
@@ -1511,7 +1490,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         boolean hover = overCancelAll(mouseX, mouseY);
         g.fill(x + 3, y + 3, x + TAB_W - 3, y + STOP_H - 3, armed ? C_WARN : hover ? 0xFF6A3328 : 0xFF4A2A22);
         String label = armed ? "?" : "×";
-        g.drawString(font, label, x + (TAB_W - font.width(label)) / 2, y + 3, C_TEXT_BRIGHT, false);
+        g.text(font, label, x + (TAB_W - font.width(label)) / 2, y + 3, C_TEXT_BRIGHT, false);
     }
 
     private int jobMaxScroll() {
@@ -1591,7 +1570,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         };
     }
 
-    private void renderJobsTab(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderJobsTab(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = tabX();
         int y = jobsTabY();
         panel(g, x, y, TAB_W, TAB_H);
@@ -1601,28 +1580,27 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         if (overJobsTab(mouseX, mouseY)) {
             g.fill(x + 3, y + 3, x + TAB_W - 3, y + TAB_H - 3, 0x20FFFFFF);
         }
-        g.renderItem(new ItemStack(ModItems.SPIRIT_CONTRACT.get()), x + 4, y + 4);
+        g.item(new ItemStack(ModItems.SPIRIT_CONTRACT.get()), x + 4, y + 4);
         int n = jobs().size();
         if (n > 0) {
             String count = Integer.toString(n);
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 200);
-            g.drawString(font, count, x + TAB_W - 3 - font.width(count), y + TAB_H - 10, C_SPIRIT, true);
-            g.pose().popPose();
+            g.pose().pushMatrix();
+            g.text(font, count, x + TAB_W - 3 - font.width(count), y + TAB_H - 10, C_SPIRIT, true);
+            g.pose().popMatrix();
         }
     }
 
-    private void renderJobs(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderJobs(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = popX();
         int y = topPos;
         panel(g, x, y, POP_W, POP_H);
         List<TrayPayload.JobView> list = jobs();
-        g.drawString(font, Component.translatable("gui.tarbound.jobs.title", list.size()).getString(), x + 8, y + 6, C_TEXT, false);
+        g.text(font, Component.translatable("gui.tarbound.jobs.title", list.size()).getString(), x + 8, y + 6, C_TEXT, false);
         inset(g, x + 5, y + LIST_Y - 1, POP_SCROLL_X - 6, JOB_ROWS * ROW_H + 2);
         if (list.isEmpty()) {
-            g.drawString(font, Component.translatable("gui.tarbound.jobs.none").getString(), x + 10, y + LIST_Y + 6, C_TEXT_DIM, false);
-            g.drawString(font, Component.translatable("gui.tarbound.jobs.none2").getString(), x + 10, y + LIST_Y + 17, C_TEXT_DIM, false);
-            g.drawString(font, Component.translatable("gui.tarbound.jobs.none3").getString(), x + 10, y + LIST_Y + 28, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.jobs.none").getString(), x + 10, y + LIST_Y + 6, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.jobs.none2").getString(), x + 10, y + LIST_Y + 17, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.jobs.none3").getString(), x + 10, y + LIST_Y + 28, C_TEXT_DIM, false);
         }
         int hoveredCancel = hoveredJobCancel(mouseX, mouseY);
         List<JobRow> jobRows = jobRows();
@@ -1642,7 +1620,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 if (!j.orderFluid().isEmpty()) {
                     renderFluid(g, j.orderFluid(), ix, ry + 2, 16, 16);
                 } else {
-                    g.renderItem(j.orderOutput(), ix, ry + 2);
+                    g.item(j.orderOutput(), ix, ry + 2);
                 }
                 name = (openOrders.contains(row.order()) ? "▾ " : "▸ ") + orderName(j).getString();
             } else {
@@ -1652,17 +1630,17 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 if (j.isFluid()) {
                     renderFluid(g, j.fluid(), ix, ry + 2, 16, 16);
                 } else {
-                    g.renderItem(j.output(), ix, ry + 2);
+                    g.item(j.output(), ix, ry + 2);
                 }
                 name = (j.isFluid() ? j.fluid().getHoverName() : j.output().getHoverName()).getString();
             }
             int tx = x + 27 + indent;
-            g.drawString(font, font.plainSubstrByWidth(name, POP_SCROLL_X - 48 - indent), tx, ry + 2, row.header() ? C_SPIRIT : C_TEXT, false);
+            g.text(font, font.plainSubstrByWidth(name, POP_SCROLL_X - 48 - indent), tx, ry + 2, row.header() ? C_SPIRIT : C_TEXT, false);
             String progress = row.header()
                     ? Component.translatable("gui.tarbound.order.steps_short", row.steps()).getString() + "  "
                             + formatCount(j.received()) + "/" + formatCount(j.expected())
                     : formatCount(j.received()) + "/" + formatCount(j.expected());
-            g.drawString(font, progress, tx, ry + 11, statusLabel(j.status()).getStyle().getColor() == null
+            g.text(font, progress, tx, ry + 11, statusLabel(j.status()).getStyle().getColor() == null
                     ? C_TEXT_DIM : 0xFF000000 | statusLabel(j.status()).getStyle().getColor().getValue(), false);
             // progress bar
             int barX = tx + font.width(progress) + 4;
@@ -1673,17 +1651,17 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             int cx = x + POP_SCROLL_X - 13;
             int cy = ry + 5;
             g.fill(cx, cy, cx + 10, cy + 10, index == hoveredCancel ? C_WARN : C_SLOT_HI);
-            g.drawString(font, "×", cx + 2, cy + 1, C_TEXT_BRIGHT, false);
+            g.text(font, "×", cx + 2, cy + 1, C_TEXT_BRIGHT, false);
         }
         scrollbar(g, x + POP_SCROLL_X, y + LIST_Y - 1, POP_SCROLL_W, JOB_ROWS * ROW_H + 2, jobScroll, jobMaxScroll());
 
         // Standing contracts across every bound reliquary
         List<StandingRow> rows = standingRows();
-        g.drawString(font, Component.translatable("gui.tarbound.standing.title", rows.size()).getString(), x + 8, y + STAND_HDR_Y, C_TEXT, false);
+        g.text(font, Component.translatable("gui.tarbound.standing.title", rows.size()).getString(), x + 8, y + STAND_HDR_Y, C_TEXT, false);
         inset(g, x + 5, y + STAND_Y - 1, POP_SCROLL_X - 6, STAND_ROWS * ROW_H + 2);
         if (rows.isEmpty()) {
-            g.drawString(font, Component.translatable("gui.tarbound.standing.none").getString(), x + 10, y + STAND_Y + 6, C_TEXT_DIM, false);
-            g.drawString(font, Component.translatable("gui.tarbound.standing.none2").getString(), x + 10, y + STAND_Y + 17, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.standing.none").getString(), x + 10, y + STAND_Y + 6, C_TEXT_DIM, false);
+            g.text(font, Component.translatable("gui.tarbound.standing.none2").getString(), x + 10, y + STAND_Y + 17, C_TEXT_DIM, false);
         }
         int hoveredToggle = hoveredStandingToggle(mouseX, mouseY);
         for (int r = 0; r < STAND_ROWS; r++) {
@@ -1693,13 +1671,13 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             }
             StandingRow row = rows.get(index);
             int ry = y + STAND_Y + r * ROW_H;
-            g.renderItem(tagIcon(row.view().tag()), x + 8, ry + 2);
+            g.item(tagIcon(row.view().tag()), x + 8, ry + 2);
             if (row.view().paused()) {
                 g.fill(x + 8, ry + 2, x + 24, ry + 18, 0x90100D0B);
             }
             int textColor = row.view().paused() ? C_TEXT_DIM : C_TEXT;
-            g.drawString(font, font.plainSubstrByWidth(StandingOrder.tagName(row.view().tag()).getString(), POP_SCROLL_X - 48), x + 27, ry + 2, textColor, false);
-            g.drawString(font, font.plainSubstrByWidth(row.machine().displayName().getString(), POP_SCROLL_X - 48), x + 27, ry + 11,
+            g.text(font, font.plainSubstrByWidth(StandingOrder.tagName(row.view().tag()).getString(), POP_SCROLL_X - 48), x + 27, ry + 2, textColor, false);
+            g.text(font, font.plainSubstrByWidth(row.machine().displayName().getString(), POP_SCROLL_X - 48), x + 27, ry + 11,
                     row.view().paused() ? C_TEXT_DIM : C_MACHINE, false);
             int cx = x + POP_SCROLL_X - 13;
             int cy = ry + 5;
@@ -1824,7 +1802,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
 
     /** Scroll step on the amount: shift for bigger steps (10 buckets for a fluid, 8 items). */
     private int scrollStep() {
-        return hasShiftDown() ? (requestingFluid() ? 10 : 8) : 1;
+        return net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? (requestingFluid() ? 10 : 8) : 1;
     }
 
     private Map<ItemKey, Long> poolCounts() {
@@ -1868,7 +1846,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     private void startRequest() {
         if (requesting != null) {
             // The server plans again from its own counts; sub-crafts become jobs queued ahead of this one.
-            PacketDistributor.sendToServer(new com.tarbound.net.OrderPlanPayload(menu.containerId, requesting.machine(), requesting.slot(), requestOps()));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new com.tarbound.net.OrderPlanPayload(menu.containerId, requesting.machine(), requesting.slot(), requestOps()));
         }
     }
 
@@ -1886,20 +1864,19 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         return i < planLines.size() ? i : -1;
     }
 
-    private void renderRequest(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderRequest(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Craftable c = requesting;
         int x = reqX();
         int y = reqY();
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 400);
+        g.pose().pushMatrix();
         panel(g, x, y, REQ_W, REQ_H);
         if (c.isFluid()) {
             renderFluid(g, c.fluid(), x + 5, y + 5, 16, 16);
         } else {
-            g.renderItem(c.output(), x + 5, y + 5);
+            g.item(c.output(), x + 5, y + 5);
         }
-        g.drawString(font, font.plainSubstrByWidth(c.name().getString(), REQ_W - 30), x + 25, y + 5, C_TEXT_BRIGHT, false);
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.tarbound.craft.via", c.machineName()).getString(), REQ_W - 30),
+        g.text(font, font.plainSubstrByWidth(c.name().getString(), REQ_W - 30), x + 25, y + 5, C_TEXT_BRIGHT, false);
+        g.text(font, font.plainSubstrByWidth(Component.translatable("gui.tarbound.craft.via", c.machineName()).getString(), REQ_W - 30),
                 x + 25, y + 14, C_TEXT_DIM, false);
 
         // amount stepper
@@ -1910,15 +1887,15 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             boolean hover = in(mouseX, mouseY, bx, ay, STEP_W[i], 12);
             g.fill(bx, ay, bx + STEP_W[i], ay + 12, hover ? C_PANEL_HI : C_SLOT_HI);
             String label = (steps[i] > 0 ? "+" : "") + steps[i];
-            g.drawString(font, label, bx + (STEP_W[i] - font.width(label)) / 2, ay + 2, C_TEXT_BRIGHT, false);
+            g.text(font, label, bx + (STEP_W[i] - font.width(label)) / 2, ay + 2, C_TEXT_BRIGHT, false);
         }
         inset(g, x + 66, ay - 1, 32, 14);
         String amount = requestingFluid() ? requestAmount + " B" : Integer.toString(requestAmount);
-        g.drawString(font, amount, x + 82 - font.width(amount) / 2, ay + 2, C_TEXT_BRIGHT, false);
+        g.text(font, amount, x + 82 - font.width(amount) / 2, ay + 2, C_TEXT_BRIGHT, false);
         Component opsLine = requestingFluid()
                 ? Component.translatable("gui.tarbound.craft.ops_fluid", requestOps(), String.format(Locale.ROOT, "%,d", (long) perOp() * requestOps()))
                 : Component.translatable("gui.tarbound.craft.ops", requestOps(), perOp() * requestOps());
-        g.drawString(font, opsLine.getString(), x + 5, y + 42, C_TEXT_DIM, false);
+        g.text(font, opsLine.getString(), x + 5, y + 42, C_TEXT_DIM, false);
 
         // the plan: what comes out of storage, what gets crafted first, what's missing
         com.tarbound.contract.CraftPlanner.Plan pl = currentPlan();
@@ -1935,15 +1912,15 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 g.fill(x + 4, ly, x + REQ_W - 5, ly + PLAN_LINE, 0x30FFFFFF);
             }
             int lx = x + 6 + Math.min(n.depth, 8) * 6;
-            g.pose().pushPose();
-            g.pose().translate(lx, ly + 1, 0);
-            g.pose().scale(0.5F, 0.5F, 1.0F);
+            g.pose().pushMatrix();
+            g.pose().translate(lx, ly + 1);
+            g.pose().scale(0.5F, 0.5F);
             if (n.isFluid()) {
                 renderFluid(g, n.fluid, 0, 0, 16, 16);
             } else {
-                g.renderItem(n.item, 0, 0);
+                g.item(n.item, 0, 0);
             }
-            g.pose().popPose();
+            g.pose().popMatrix();
             String name = formatCount(n.needed) + " " + (n.isFluid() ? n.fluid.getHoverName().getString() : n.item.getHoverName().getString());
             String tag;
             int tagColor;
@@ -1962,12 +1939,12 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             }
             int tagW = font.width(tag);
             int nameMax = x + REQ_W - 8 - tagW - 3 - (lx + 10);
-            g.drawString(font, font.plainSubstrByWidth(name, Math.max(10, nameMax)), lx + 10, ly + 1, n.depth == 0 ? C_TEXT_BRIGHT : C_TEXT, false);
-            g.drawString(font, tag, x + REQ_W - 8 - tagW, ly + 1, tagColor, false);
+            g.text(font, font.plainSubstrByWidth(name, Math.max(10, nameMax)), lx + 10, ly + 1, n.depth == 0 ? C_TEXT_BRIGHT : C_TEXT, false);
+            g.text(font, tag, x + REQ_W - 8 - tagW, ly + 1, tagColor, false);
         }
         if (planLines.size() > PLAN_ROWS) {
             String more = (planScroll + PLAN_ROWS) + "/" + planLines.size();
-            g.drawString(font, more, x + REQ_W - 6 - font.width(more), y + 42, C_TEXT_DIM, false);
+            g.text(font, more, x + REQ_W - 6 - font.width(more), y + 42, C_TEXT_DIM, false);
         }
 
         // buttons
@@ -1977,11 +1954,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         boolean hoverStart = in(mouseX, mouseY, x + REQ_W - 65, by, 60, 13);
         g.fill(x + 5, by, x + 65, by + 13, hoverCancel ? C_PANEL_HI : C_SLOT_HI);
         String cancel = Component.translatable("gui.tarbound.craft.cancel").getString();
-        g.drawString(font, cancel, x + 35 - font.width(cancel) / 2, by + 3, C_TEXT_BRIGHT, false);
+        g.text(font, cancel, x + 35 - font.width(cancel) / 2, by + 3, C_TEXT_BRIGHT, false);
         g.fill(x + REQ_W - 65, by, x + REQ_W - 5, by + 13, !ready ? C_THUMB_OFF : hoverStart ? 0xFF3F8C6E : 0xFF2E6B54);
         String start = Component.translatable("gui.tarbound.craft.start").getString();
-        g.drawString(font, start, x + REQ_W - 35 - font.width(start) / 2, by + 3, ready ? C_TEXT_BRIGHT : C_TEXT_DIM, false);
-        g.pose().popPose();
+        g.text(font, start, x + REQ_W - 35 - font.width(start) / 2, by + 3, ready ? C_TEXT_BRIGHT : C_TEXT_DIM, false);
+        g.pose().popMatrix();
 
         if (hoverStart && !ready) {
             List<Component> why = new ArrayList<>();
@@ -2008,7 +1985,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                         : ((com.tarbound.network.FluidKey) e.getKey()).proto().getHoverName();
                 why.add(Component.literal(formatCount(e.getValue()) + " ").append(what).withStyle(ChatFormatting.GRAY));
             }
-            g.renderComponentTooltip(font, why, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, why, mouseX, mouseY);
         } else if (hoveredLine >= 0) {
             var n = planLines.get(hoveredLine);
             List<Component> lines = new ArrayList<>();
@@ -2024,7 +2001,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             if (n.missing > 0) {
                 lines.add(Component.translatable("gui.tarbound.plan.missing", formatCount(n.missing)).withStyle(ChatFormatting.RED));
             }
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }
 
@@ -2058,7 +2035,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
 
     // Vanilla-shaped bevels in the tar palette.
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+    private static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x + 1, y, x + w - 1, y + h, C_OUTLINE);
         g.fill(x, y + 1, x + w, y + h - 1, C_OUTLINE);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, C_PANEL);
@@ -2069,11 +2046,11 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     /** An 18x18 slot whose item sits at (x+1, y+1). */
-    private static void slot(GuiGraphics g, int x, int y) {
+    private static void slot(GuiGraphicsExtractor g, int x, int y) {
         inset(g, x, y, 18, 18);
     }
 
-    private static void inset(GuiGraphics g, int x, int y, int w, int h) {
+    private static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, C_SLOT);
         g.fill(x, y, x + w - 1, y + 1, C_SLOT_LO);
         g.fill(x, y, x + 1, y + h - 1, C_SLOT_LO);
@@ -2081,7 +2058,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         g.fill(x + w - 1, y + 1, x + w, y + h, C_SLOT_HI);
     }
 
-    private static void scrollbar(GuiGraphics g, int x, int y, int w, int h, int row, int max) {
+    private static void scrollbar(GuiGraphicsExtractor g, int x, int y, int w, int h, int row, int max) {
         inset(g, x, y, w, h);
         int thumbH = Math.min(THUMB_H, h - 2);
         int thumbY = y + 1 + (max == 0 ? 0 : (h - 2 - thumbH) * row / max);
@@ -2091,7 +2068,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         }
     }
 
-    private static void arrow(GuiGraphics g, int x, int y) {
+    private static void arrow(GuiGraphicsExtractor g, int x, int y) {
         g.fill(x, y + 6, x + 14, y + 10, C_TEXT_DIM);
         for (int i = 0; i < 8; i++) {
             g.fill(x + 14 + i, y + i, x + 15 + i, y + 16 - i, C_TEXT_DIM);
@@ -2155,20 +2132,19 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     /** Draws the chooser button (and the open panel). @return true if a tooltip of its own was drawn */
-    private boolean renderRecipeChooser(GuiGraphics g, int mouseX, int mouseY) {
+    private boolean renderRecipeChooser(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!hasRecipeChoices()) {
             choosingRecipe = false;
             return false;
         }
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 400);
+        g.pose().pushMatrix();
         int bx = leftPos + RESULT_X + 10;
         int by = topPos + RESULT_Y - 4;
         boolean hoverButton = overChooserButton(mouseX, mouseY);
         g.fill(bx, by, bx + 10, by + 9, C_OUTLINE);
         g.fill(bx + 1, by + 1, bx + 9, by + 8, hoverButton || choosingRecipe ? 0xFF2E6B54 : C_PANEL_HI);
         String n = Integer.toString(menu.clientChoiceIds().size());
-        g.drawString(font, n, bx + 5 - font.width(n) / 2, by + 1, C_SPIRIT, false);
+        g.text(font, n, bx + 5 - font.width(n) / 2, by + 1, C_SPIRIT, false);
         if (choosingRecipe) {
             int px = choicePanelX();
             int py = choicePanelY();
@@ -2187,24 +2163,24 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                     g.fill(sx, sy, sx + 1, sy + 18, 0xFF7FE0A0);
                     g.fill(sx + 17, sy, sx + 18, sy + 18, 0xFF7FE0A0);
                 }
-                g.renderItem(outs.get(i), sx + 1, sy + 1);
-                g.renderItemDecorations(font, outs.get(i), sx + 1, sy + 1);
+                g.item(outs.get(i), sx + 1, sy + 1);
+                g.itemDecorations(font, outs.get(i), sx + 1, sy + 1);
                 if (i == hovered) {
-                    renderSlotHighlight(g, sx + 1, sy + 1, 0);
+                    g.fill(sx + 1, sy + 1, sx + 1 + 16, sy + 1 + 16, 0x80FFFFFF);
                 }
             }
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         int hovered = hoveredChoice(mouseX, mouseY);
         if (hovered >= 0) {
             ItemStack out = menu.clientChoiceOutputs().get(hovered);
             List<Component> lines = new ArrayList<>(getTooltipFromContainerItem(out));
             lines.add(Component.literal(menu.clientChoiceIds().get(hovered).toString()).withStyle(ChatFormatting.DARK_GRAY));
-            g.renderTooltip(font, lines, out.getTooltipImage(), out, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, lines, out.getTooltipImage(), out, mouseX, mouseY);
             return true;
         }
         if (hoverButton) {
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("gui.tarbound.recipes.choose", menu.clientChoiceIds().size()).withStyle(ChatFormatting.AQUA),
                     Component.translatable("gui.tarbound.recipes.choose_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
             return true;
@@ -2226,7 +2202,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         }
         int i = hoveredChoice(mx, my);
         if (i >= 0) {
-            PacketDistributor.sendToServer(new com.tarbound.net.ChooseRecipePayload(menu.containerId, menu.clientChoiceIds().get(i)));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new com.tarbound.net.ChooseRecipePayload(menu.containerId, menu.clientChoiceIds().get(i)));
             choosingRecipe = false;
             return true;
         }
@@ -2238,31 +2214,34 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     private void send(FontActionPayload.Action action, ItemStack proto) {
-        PacketDistributor.sendToServer(new FontActionPayload(menu.containerId, action, proto));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new FontActionPayload(menu.containerId, action, proto));
     }
 
     private void sendFluid(com.tarbound.net.FluidActionPayload.Action action, net.neoforged.neoforge.fluids.FluidStack fluid) {
-        PacketDistributor.sendToServer(new com.tarbound.net.FluidActionPayload(menu.containerId, action, fluid));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new com.tarbound.net.FluidActionPayload(menu.containerId, action, fluid));
     }
 
     private void sendTray(TrayActionPayload.Action action, BlockPos pos, int slot) {
-        PacketDistributor.sendToServer(new TrayActionPayload(menu.containerId, action, pos, 0, slot));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new TrayActionPayload(menu.containerId, action, pos, 0, slot));
     }
 
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int button) {
-        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, button)
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop)
                 && !overTab(mouseX, mouseY) && !overJobsTab(mouseX, mouseY) && !overCancelAll(mouseX, mouseY) && !inPopout(mouseX, mouseY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (in(mouseX, mouseY, searchBox.getX(), searchBox.getY(), searchBox.getWidth(), searchBox.getHeight())) {
             searchBox.active = true; // see render(): inactive boxes ignore clicks
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
                 searchBox.setValue("");
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(event, doubleClick);
         }
         if (searchBox.isFocused()) {
             setFocused(null);
@@ -2310,7 +2289,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 Craftable c = craftables.get(key(e));
                 // A frozen view (shift held) can show an item that just ran out at 0: shift-clicking it
                 // again shouldn't open the order panel, so ghosts open it on a plain click only.
-                if (c != null && ((e.count() == 0 && !hasShiftDown()) || middle || (left && hasControlDown()))) {
+                if (c != null && ((e.count() == 0 && !net.minecraft.client.Minecraft.getInstance().hasShiftDown()) || middle || (left && net.minecraft.client.Minecraft.getInstance().hasControlDown()))) {
                     openRequest(c);
                     return true;
                 }
@@ -2325,7 +2304,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 return true;
             }
             if (hoveredFluid != null && hoveredFluid.count() > 0 && (carried.isEmpty() || ScryingFontMenu.isEmptyContainer(carried))) {
-                sendFluid(hasShiftDown() ? com.tarbound.net.FluidActionPayload.Action.FILL_TO_INVENTORY
+                sendFluid(net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? com.tarbound.net.FluidActionPayload.Action.FILL_TO_INVENTORY
                         : com.tarbound.net.FluidActionPayload.Action.FILL, hoveredFluid.fluid());
                 return true;
             }
@@ -2334,7 +2313,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             } else {
                 int idx = hoveredIndex(mouseX, mouseY);
                 if (idx >= 0) {
-                    FontActionPayload.Action action = left && hasShiftDown() ? FontActionPayload.Action.TAKE_TO_INVENTORY
+                    FontActionPayload.Action action = left && net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? FontActionPayload.Action.TAKE_TO_INVENTORY
                             : left ? FontActionPayload.Action.TAKE_STACK
                             : FontActionPayload.Action.TAKE_HALF;
                     send(action, view.get(idx).proto());
@@ -2352,7 +2331,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             handlePopoutClick(mouseX, mouseY, left, right);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void handlePopoutClick(double mx, double my, boolean left, boolean right) {
@@ -2362,7 +2341,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
         if (pane == Pane.JOBS) {
             int job = hoveredJobCancel(mx, my);
             if (job >= 0 && left) {
-                PacketDistributor.sendToServer(JobActionPayload.cancel(menu.containerId, jobRows().get(job).shown().id()));
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(JobActionPayload.cancel(menu.containerId, jobRows().get(job).shown().id()));
             } else if (left) {
                 int row = hoveredJobRow(mx, my);
                 if (row >= 0 && jobRows().get(row).header()) {
@@ -2376,14 +2355,14 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
             int toggle = hoveredStandingToggle(mx, my);
             if (toggle >= 0 && left) {
                 StandingRow r = standingRows().get(toggle);
-                PacketDistributor.sendToServer(new StandingTogglePayload(menu.containerId, r.machine().pos(), r.view().slot()));
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new StandingTogglePayload(menu.containerId, r.machine().pos(), r.view().slot()));
             }
             return;
         }
         int row = hoveredRow(mx, my);
         if (row >= 0) {
             TrayPayload.Machine m = machines().get(row);
-            if (right && hasShiftDown()) {
+            if (right && net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {
                 // Shift-right-click a header: highlight the machine in the world, or stop if it already is.
                 if (m.pos().equals(MachineHighlight.target())) {
                     MachineHighlight.clear();
@@ -2405,7 +2384,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 selectedPos = hit.machine().pos();
                 sendTray(TrayActionPayload.Action.SELECT, selectedPos, 0);
             }
-            TrayActionPayload.Action action = left && hasShiftDown() ? TrayActionPayload.Action.QUICK_MOVE
+            TrayActionPayload.Action action = left && net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? TrayActionPayload.Action.QUICK_MOVE
                     : left ? TrayActionPayload.Action.LEFT
                     : TrayActionPayload.Action.RIGHT;
             sendTray(action, hit.machine().pos(), hit.slot());
@@ -2413,21 +2392,27 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (draggingThumb) {
             scrollToMouse(mouseY);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (draggingThumb && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             draggingThumb = false;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private void scrollToMouse(double mouseY) {
@@ -2453,7 +2438,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 return true;
             }
             if (overGrid(mouseX, mouseY) || overScrollbar(mouseX, mouseY)) {
-                int step = hasShiftDown() ? GRID_ROWS : 1;
+                int step = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? GRID_ROWS : 1;
                 scrollRow = Mth.clamp(scrollRow - dir * step, 0, maxScroll());
                 return true;
             }
@@ -2470,7 +2455,7 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 return true;
             }
             if (inPopout(mouseX, mouseY)) {
-                int step = hasShiftDown() ? VIEW_H : SCROLL_STEP;
+                int step = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? VIEW_H : SCROLL_STEP;
                 machineScroll = Mth.clamp(machineScroll - dir * step, 0, machineMaxScroll());
                 return true;
             }
@@ -2483,7 +2468,10 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (requesting != null && (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER)) {
             if (keyCode == GLFW.GLFW_KEY_ENTER && requestReady()) {
                 startRequest();
@@ -2497,9 +2485,9 @@ public class ScryingFontScreen extends AbstractContainerScreen<ScryingFontMenu> 
                 return true;
             }
             // Swallow everything else so typing "e" doesn't close the screen.
-            searchBox.keyPressed(keyCode, scanCode, modifiers);
+            searchBox.keyPressed(event);
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 }

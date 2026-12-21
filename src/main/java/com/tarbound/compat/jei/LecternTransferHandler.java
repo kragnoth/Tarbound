@@ -48,7 +48,7 @@ class LecternTransferHandler implements IUniversalRecipeTransferHandler<Scribing
     public IRecipeTransferError transferRecipe(ScribingLecternMenu menu, Object recipe, IRecipeSlotsView slots, Player player,
                                                boolean maxTransfer, boolean doTransfer) {
         if (recipe instanceof RecipeHolder<?> holder && holder.value() instanceof CraftingRecipe crafting && !crafting.isSpecial()
-                && !crafting.getIngredients().isEmpty()) {
+                && !com.tarbound.util.Recipes.ingredients(crafting).isEmpty()) {
             if (doTransfer) {
                 menu.draft.fillCrafting(crafting);
             }

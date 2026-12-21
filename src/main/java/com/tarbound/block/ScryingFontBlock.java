@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -39,7 +39,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class ScryingFontBlock extends Block implements EntityBlock {
     public static final MapCodec<ScryingFontBlock> CODEC = simpleCodec(ScryingFontBlock::new);
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     private static final Component TITLE = Component.translatable("container.tarbound.scrying_font");
 
     // Cabinet 14 x 9 x 8 px with knobs 1 px proud of the front (antenna left out of the hitbox).
@@ -92,7 +92,7 @@ public class ScryingFontBlock extends Block implements EntityBlock {
     @Override
     @SuppressWarnings("unchecked")
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide || type != ModBlockEntities.SCRYING_FONT.get()) {
+        if (level.isClientSide() || type != ModBlockEntities.SCRYING_FONT.get()) {
             return null;
         }
         return (l, p, s, be) -> ScryingFontBlockEntity.serverTick(l, p, s, (ScryingFontBlockEntity) be);
@@ -105,12 +105,12 @@ public class ScryingFontBlock extends Block implements EntityBlock {
 
     /** Right-click with offerings (candles): feed the spirits as many as fit. */
     @Override
-    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
+    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (com.tarbound.spirit.Spirit.value(stack) <= 0) {
-            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ScryingFontBlockEntity font) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ScryingFontBlockEntity font) {
             int taken = font.feed(stack, false);
             if (taken > 0) {
                 if (!player.getAbilities().instabuild) {
@@ -118,13 +118,13 @@ public class ScryingFontBlock extends Block implements EntityBlock {
                 }
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 0.8F, 0.7F);
                 com.tarbound.TarboundAdvancements.award(player, com.tarbound.TarboundAdvancements.FEED_RADIO);
-                player.displayClientMessage(Component.translatable("message.tarbound.spirit.fed", taken,
-                        font.spirit(), com.tarbound.spirit.Spirit.capacity()).withStyle(net.minecraft.ChatFormatting.DARK_AQUA), true);
+                player.sendOverlayMessage(Component.translatable("message.tarbound.spirit.fed", taken,
+                        font.spirit(), com.tarbound.spirit.Spirit.capacity()).withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
             } else {
-                player.displayClientMessage(Component.translatable("message.tarbound.spirit.sated").withStyle(net.minecraft.ChatFormatting.GRAY), true);
+                player.sendOverlayMessage(Component.translatable("message.tarbound.spirit.sated").withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         }
-        return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+        return net.minecraft.world.InteractionResult.SUCCESS;
     }
 
     @Override
@@ -134,31 +134,23 @@ public class ScryingFontBlock extends Block implements EntityBlock {
 
     /** Comparator: how full the Spirit store is (0 = empty). */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return level.getBlockEntity(pos) instanceof ScryingFontBlockEntity font ? font.comparatorSignal() : 0;
     }
 
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        // Broken mid-order: every Shade working for this radio lets go of what it held.
-        if (!state.is(newState.getBlock()) && !level.isClientSide && level.getBlockEntity(pos) instanceof ScryingFontBlockEntity font) {
-            font.releaseAllShades();
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             // Played client side only, for the player tuning in, so the client config can mute it.
             if (com.tarbound.config.TarboundConfig.CLIENT.radioSounds.get()) {
                 level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ModSounds.FONT_TUNE.get(), SoundSource.BLOCKS,
-                        0.6F, 0.9F + level.random.nextFloat() * 0.2F, false);
+                        0.6F, 0.9F + level.getRandom().nextFloat() * 0.2F, false);
             }
         } else {
             player.openMenu(state.getMenuProvider(level, pos), pos);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override

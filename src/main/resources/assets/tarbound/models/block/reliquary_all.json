@@ -3,7 +3,7 @@
  "render_type": "minecraft:cutout",
  "textures": {
   "cover": "minecraft:block/chiseled_bookshelf_occupied",
-  "pages": "minecraft:entity/enchanting_table_book",
+  "pages": "minecraft:entity/enchantment/enchanting_table_book",
   "eyes": "tarbound:block/reliquary_eyes",
   "dark": "minecraft:block/black_concrete",
   "particle": "minecraft:block/bone_block_side"

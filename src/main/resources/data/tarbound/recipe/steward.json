@@ -7,21 +7,11 @@
     "STS"
   ],
   "key": {
-    "O": {
-      "item": "minecraft:observer"
-    },
-    "E": {
-      "item": "minecraft:ender_pearl"
-    },
-    "H": {
-      "item": "tarbound:shade"
-    },
-    "S": {
-      "item": "tarbound:weakened_soul"
-    },
-    "T": {
-      "item": "tarbound:tar_bucket"
-    }
+    "O": "minecraft:observer",
+    "E": "minecraft:ender_pearl",
+    "H": "tarbound:shade",
+    "S": "tarbound:weakened_soul",
+    "T": "tarbound:tar_bucket"
   },
   "result": {
     "id": "tarbound:steward",

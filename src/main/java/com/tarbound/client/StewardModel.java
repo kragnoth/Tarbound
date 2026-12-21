@@ -2,7 +2,8 @@ package com.tarbound.client;
 
 import com.tarbound.Tarbound;
 import com.tarbound.entity.Steward;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -23,7 +24,12 @@ import net.minecraft.util.Mth;
  * ({@code dev/make_steward_texture.py}, guide in {@code dev/steward_uv_guide.png}); the glow layer uses the same
  * layout. The feet are at y = 24, the top of the head at y = -24 (3 blocks).
  */
-public class StewardModel extends HierarchicalModel<Steward> {
+public class StewardModel extends EntityModel<StewardModel.State> {
+    /** What the renderer reads off the Steward each frame. */
+    public static class State extends LivingEntityRenderState {
+        boolean working;
+    }
+
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Tarbound.id("steward"), "main");
 
     private static final int DRIPS = 3;
@@ -31,7 +37,6 @@ public class StewardModel extends HierarchicalModel<Steward> {
     private static final float[] DRIP_PERIOD = {70, 95, 120};
     private static final float[] DRIP_PHASE = {0, 41, 17};
 
-    private final ModelPart root;
     private final ModelPart head;
     private final ModelPart rightArm;
     private final ModelPart leftArm;
@@ -40,7 +45,7 @@ public class StewardModel extends HierarchicalModel<Steward> {
     private final ModelPart[] drips = new ModelPart[DRIPS];
 
     public StewardModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.head = root.getChild("head");
         this.rightArm = root.getChild("right_arm");
         this.leftArm = root.getChild("left_arm");
@@ -81,13 +86,11 @@ public class StewardModel extends HierarchicalModel<Steward> {
     }
 
     @Override
-    public ModelPart root() {
-        return root;
-    }
-
-    @Override
-    public void setupAnim(Steward entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        root.getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
         head.yRot = netHeadYaw * Mth.DEG_TO_RAD;
         head.xRot = headPitch * Mth.DEG_TO_RAD;
 
@@ -98,7 +101,7 @@ public class StewardModel extends HierarchicalModel<Steward> {
         leftArm.zRot = -0.07F - Mth.sin(ageInTicks * 0.033F + 1.3F) * 0.025F;
 
         // The short arms are held forward; working, they move like hands counting or writing.
-        boolean working = entity.working();
+        boolean working = state.working;
         float speed = working ? 0.22F : 0.05F;
         float reach = working ? 0.22F : 0.05F;
         rightLow.xRot = -0.75F + Mth.sin(ageInTicks * speed) * reach;

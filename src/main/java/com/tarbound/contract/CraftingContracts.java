@@ -11,7 +11,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -35,12 +35,15 @@ public final class CraftingContracts {
 
     /** The crafting recipe with this id, if it is one we can run (not a special/dynamic recipe). */
     @Nullable
-    public static RecipeHolder<CraftingRecipe> recipe(Level level, @Nullable ResourceLocation id) {
+    public static RecipeHolder<CraftingRecipe> recipe(Level level, @Nullable Identifier id) {
         if (id == null) {
             return null;
         }
-        return level.getRecipeManager().byKey(id)
-                .filter(h -> h.value() instanceof CraftingRecipe r && !r.isSpecial() && !r.getIngredients().isEmpty())
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) {
+            return null;
+        }
+        return server.recipeAccess().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, id))
+                .filter(h -> h.value() instanceof CraftingRecipe r && !r.isSpecial() && !com.tarbound.util.Recipes.ingredients(r).isEmpty())
                 .map(h -> {
                     @SuppressWarnings("unchecked")
                     RecipeHolder<CraftingRecipe> cast = (RecipeHolder<CraftingRecipe>) h;
@@ -57,11 +60,8 @@ public final class CraftingContracts {
     public static ContractData describe(CraftingRecipe recipe, HolderLookup.Provider registries) {
         Map<String, List<ItemStack>> alternatives = new LinkedHashMap<>();
         Map<String, Integer> uses = new LinkedHashMap<>();
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            if (ingredient.isEmpty()) {
-                continue;
-            }
-            ItemStack[] items = ingredient.getItems();
+        for (Ingredient ingredient : com.tarbound.util.Recipes.ingredients(recipe)) {
+            ItemStack[] items = ingredient.items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new);
             String key = Arrays.stream(items).map(s -> s.getItem().toString()).sorted().toList().toString();
             alternatives.putIfAbsent(key, List.of(items));
             uses.merge(key, 1, Integer::sum);
@@ -71,23 +71,23 @@ public final class CraftingContracts {
             int count = uses.get(key);
             inputs.add(items.stream().map(s -> s.copyWithCount(count)).toList());
         });
-        return withReturns(ContractData.of(inputs, List.of(recipe.getResultItem(registries).copy())), recipe, sampleInput(recipe));
+        return withReturns(ContractData.of(inputs, List.of(com.tarbound.util.Recipes.result(recipe))), recipe, sampleInput(recipe));
     }
 
     /** The recipe laid out with the first item of each ingredient, as a crafting table would hold it. */
     private static CraftingInput sampleInput(CraftingRecipe recipe) {
-        List<Ingredient> ingredients = recipe.getIngredients();
+        List<java.util.Optional<Ingredient>> cells = com.tarbound.util.Recipes.grid(recipe);
         if (recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped) {
             List<ItemStack> grid = new ArrayList<>();
             for (int i = 0; i < shaped.getWidth() * shaped.getHeight(); i++) {
-                ItemStack[] items = i < ingredients.size() ? ingredients.get(i).getItems() : new ItemStack[0];
+                ItemStack[] items = i < cells.size() && cells.get(i).isPresent() ? cells.get(i).get().items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new) : new ItemStack[0];
                 grid.add(items.length > 0 ? items[0].copyWithCount(1) : ItemStack.EMPTY);
             }
             return CraftingInput.of(shaped.getWidth(), shaped.getHeight(), grid);
         }
         List<ItemStack> grid = new ArrayList<>();
-        for (Ingredient ingredient : ingredients) {
-            ItemStack[] items = ingredient.getItems();
+        for (Ingredient ingredient : com.tarbound.util.Recipes.ingredients(recipe)) {
+            ItemStack[] items = ingredient.items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new);
             if (items.length > 0 && grid.size() < 9) {
                 grid.add(items[0].copyWithCount(1));
             }
@@ -158,7 +158,7 @@ public final class CraftingContracts {
     public static int craftOnce(Level level, TarNetwork net, RecipeHolder<CraftingRecipe> holder, BlockPos dropAt,
             java.util.Set<ItemKey> prefer, @Nullable java.util.Set<net.minecraft.world.item.Item> only) {
         CraftingRecipe recipe = holder.value();
-        NonNullList<Ingredient> ingredients = recipe.getIngredients();
+        List<java.util.Optional<Ingredient>> ingredients = com.tarbound.util.Recipes.grid(recipe);
         int width;
         int height;
         if (recipe instanceof ShapedRecipe shaped) {
@@ -175,8 +175,8 @@ public final class CraftingContracts {
 
         // The pool, plus filled buckets it could make from empty ones and its tanks (milk for a cake).
         List<ItemStack> wanted = new ArrayList<>();
-        for (Ingredient ingredient : ingredients) {
-            for (ItemStack option : ingredient.getItems()) {
+        for (Ingredient ingredient : com.tarbound.util.Recipes.ingredients(recipe)) {
+            for (ItemStack option : ingredient.items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new)) {
                 wanted.add(option);
             }
         }
@@ -184,8 +184,8 @@ public final class CraftingContracts {
         List<ItemStack> grid = new ArrayList<>(size);
         List<ItemStack> chosen = new ArrayList<>();
         for (int i = 0; i < size; i++) {
-            Ingredient ingredient = i < ingredients.size() ? ingredients.get(i) : Ingredient.EMPTY;
-            if (ingredient.isEmpty()) {
+            Ingredient ingredient = i < ingredients.size() ? ingredients.get(i).orElse(null) : null;
+            if (ingredient == null) {
                 grid.add(ItemStack.EMPTY);
                 continue;
             }
@@ -231,7 +231,7 @@ public final class CraftingContracts {
         if (!recipe.matches(input, level)) {
             return 0;
         }
-        ItemStack result = recipe.assemble(input, level.registryAccess());
+        ItemStack result = recipe.assemble(input);
         if (result.isEmpty()) {
             return 0;
         }

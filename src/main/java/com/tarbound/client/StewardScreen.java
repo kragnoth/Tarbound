@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -143,7 +143,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
     }
 
     private void send(int row, ItemStack item, int keep) {
-        PacketDistributor.sendToServer(new StewardEditPayload(menu.containerId, row, item, Math.max(1, Math.min(StockTarget.MAX_KEEP, keep))));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new StewardEditPayload(menu.containerId, row, item, Math.max(1, Math.min(StockTarget.MAX_KEEP, keep))));
     }
 
     private void setKeep(int keep) {
@@ -173,7 +173,10 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
     // ------------------------------------------------------------------------------------------ input
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         boolean boxFocused = amountBox.isFocused();
         int cell = cellAt(mx, my);
         if (cell >= 0) {
@@ -198,7 +201,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
         int c = craftableAt(mx, my);
         if (c >= 0) {
             ItemStack item = shownCraftables.get(c);
-            boolean replace = selected >= 0 && selected < menu.targets().size() && hasShiftDown();
+            boolean replace = selected >= 0 && selected < menu.targets().size() && net.minecraft.client.Minecraft.getInstance().hasShiftDown();
             if (replace || menu.targets().size() < StockTarget.MAX || contains(item)) {
                 setRow(replace ? selected : Integer.MAX_VALUE, item);
             }
@@ -206,12 +209,12 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
         }
         for (int i = 0; i < STEPS.length; i++) {
             if (in(mx, my, stepX(i), topPos + StewardMenu.EDIT_Y, STEP_W - 1, 15) && selected >= 0 && selected < menu.targets().size()) {
-                int step = STEPS[i] * (hasShiftDown() ? 10 : 1);
+                int step = STEPS[i] * (net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? 10 : 1);
                 setKeep(menu.targets().get(selected).keep() + step);
                 return true;
             }
         }
-        boolean handled = super.mouseClicked(mx, my, button);
+        boolean handled = super.mouseClicked(event, doubleClick);
         if (boxFocused && !amountBox.isFocused()) {
             commitBox();
         }
@@ -236,7 +239,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
         int cell = cellAt(mx, my);
         if (cell >= 0 && cell < menu.targets().size() && dy != 0) {
             selected = cell;
-            int step = hasShiftDown() ? 64 : hasControlDown() ? 8 : 1;
+            int step = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? 64 : net.minecraft.client.Minecraft.getInstance().hasControlDown() ? 8 : 1;
             setKeep(menu.targets().get(cell).keep() + (dy > 0 ? step : -step));
             return true;
         }
@@ -249,7 +252,10 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         for (EditBox box : new EditBox[] {amountBox, searchBox}) {
             if (box.isFocused()) {
                 if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -261,11 +267,11 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
                     return true;
                 }
                 if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
-                    return box.keyPressed(keyCode, scanCode, modifiers) || box.canConsumeInput();
+                    return box.keyPressed(event) || box.canConsumeInput();
                 }
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
@@ -300,7 +306,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
     }
 
     @Override
-    protected void renderExtras(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderExtras(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         List<StockTarget> t = menu.targets();
         // the list
         for (int i = 0; i < StockTarget.MAX; i++) {
@@ -310,12 +316,12 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
             if (i < t.size()) {
                 g.fill(x + 2, y + 16, x + 16, y + 17, colour(menu.status(i)));
             } else if (i == t.size()) {
-                g.drawString(font, "+", x + 7, y + 5, C_TEXT_DIM, false);
+                g.text(font, "+", x + 7, y + 5, C_TEXT_DIM, false);
             } else {
                 g.fill(x + 1, y + 1, x + 17, y + 17, 0x60100C0A);
             }
             if (i == selected) {
-                g.renderOutline(x, y, 18, 18, C_SPIRIT);
+                g.outline(x, y, 18, 18, C_SPIRIT);
             }
         }
         // amount controls
@@ -326,11 +332,11 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
             boolean hover = editing && in(mouseX, mouseY, x, y, STEP_W - 1, 15);
             g.fill(x, y, x + STEP_W - 1, y + 15, hover ? C_PANEL_HI : C_SLOT_HI);
             String label = (STEPS[i] > 0 ? "+" : "") + STEPS[i];
-            g.drawString(font, label, x + (STEP_W - 1 - font.width(label)) / 2 + 1, y + 4, editing ? C_TEXT : C_TEXT_DIM, false);
+            g.text(font, label, x + (STEP_W - 1 - font.width(label)) / 2 + 1, y + 4, editing ? C_TEXT : C_TEXT_DIM, false);
         }
         inset(g, boxX(), topPos + StewardMenu.EDIT_Y, BOX_W, 15);
         // what the radio can make
-        g.drawString(font, Component.translatable("gui.tarbound.steward.made"), leftPos + 8, topPos + StewardMenu.LIST_LABEL_Y, C_TEXT_DIM, false);
+        g.text(font, Component.translatable("gui.tarbound.steward.made"), leftPos + 8, topPos + StewardMenu.LIST_LABEL_Y, C_TEXT_DIM, false);
         inset(g, searchBox.getX() - 3, searchBox.getY() - 2, searchBox.getWidth() + 6, 12);
         for (int i = 0; i < StewardMenu.COLS * StewardMenu.LIST_ROWS; i++) {
             int x = leftPos + 8 + (i % StewardMenu.COLS) * 18;
@@ -339,7 +345,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
             int index = scroll * StewardMenu.COLS + i;
             if (index < shownCraftables.size()) {
                 ItemStack s = shownCraftables.get(index);
-                g.renderItem(s, x + 1, y + 1);
+                g.item(s, x + 1, y + 1);
                 if (contains(s)) {
                     g.fill(x + 1, y + 1, x + 3, y + 3, C_SPIRIT);
                 }
@@ -353,7 +359,7 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
             g.fill(leftPos + imageWidth - 6, by, leftPos + imageWidth - 4, by + bar, C_PANEL_HI);
         }
         if (shownCraftables.isEmpty()) {
-            g.drawString(font, Component.translatable(menu.craftables().isEmpty() ? "gui.tarbound.steward.nothing_made" : "gui.tarbound.steward.no_match"),
+            g.text(font, Component.translatable(menu.craftables().isEmpty() ? "gui.tarbound.steward.nothing_made" : "gui.tarbound.steward.no_match"),
                     leftPos + 10, topPos + StewardMenu.LIST_Y + 5, C_TEXT_DIM, false);
         }
     }
@@ -369,24 +375,24 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        super.renderLabels(g, mouseX, mouseY);
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.extractLabels(g, mouseX, mouseY);
         if (menu.radio() != 0) {
             Component warn = Component.translatable(menu.radio() == 1 ? "gui.tarbound.steward.untuned" : "gui.tarbound.steward.no_radio");
-            g.drawString(font, warn, imageWidth - 8 - font.width(warn), titleLabelY, C_BAD, false);
+            g.text(font, warn, imageWidth - 8 - font.width(warn), titleLabelY, C_BAD, false);
         }
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         List<StockTarget> t = menu.targets();
         // items and amounts over the wells (after the slots, so nothing covers them)
         for (int i = 0; i < t.size(); i++) {
             int x = cellX(i);
             int y = cellY(i);
-            g.renderItem(t.get(i).item(), x + 1, y + 1);
-            g.renderItemDecorations(font, t.get(i).item(), x + 1, y, shortCount(t.get(i).keep()));
+            g.item(t.get(i).item(), x + 1, y + 1);
+            g.itemDecorations(font, t.get(i).item(), x + 1, y, shortCount(t.get(i).keep()));
         }
         int cell = cellAt(mouseX, mouseY);
         if (cell >= 0 && cell < t.size() && menu.getCarried().isEmpty()) {
@@ -399,9 +405,9 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
             lines.add(Component.translatable("gui.tarbound.steward.status." + s.name().toLowerCase(Locale.ROOT))
                     .withColor(colour(s)));
             lines.add(Component.translatable("gui.tarbound.steward.row_hint").withStyle(ChatFormatting.DARK_GRAY));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         } else if (cell >= 0 && cell == t.size() && menu.getCarried().isEmpty()) {
-            g.renderComponentTooltip(font, List.of(Component.translatable("gui.tarbound.steward.empty").withStyle(ChatFormatting.GRAY),
+            g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.tarbound.steward.empty").withStyle(ChatFormatting.GRAY),
                     Component.translatable("gui.tarbound.steward.empty_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
         } else {
             int c = craftableAt(mouseX, mouseY);
@@ -409,9 +415,9 @@ public class StewardScreen extends TarContainerScreen<StewardMenu> {
                 List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, shownCraftables.get(c)));
                 lines.add(Component.translatable(contains(shownCraftables.get(c)) ? "gui.tarbound.steward.on_list" : "gui.tarbound.steward.add_hint")
                         .withStyle(ChatFormatting.DARK_AQUA));
-                g.renderComponentTooltip(font, lines, mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             } else if (in(mouseX, mouseY, leftPos + 8, topPos + StewardMenu.EDIT_Y, imageWidth - 16, 15)) {
-                g.renderComponentTooltip(font, List.of(Component.translatable("gui.tarbound.steward.keep_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.tarbound.steward.keep_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             }
         }
     }

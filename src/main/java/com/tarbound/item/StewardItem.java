@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,13 +42,13 @@ public class StewardItem extends Item {
             return InteractionResult.SUCCESS;
         }
         ItemStack stack = context.getItemInHand();
-        Steward steward = ModEntities.STEWARD.get().create(server, null, at, MobSpawnType.SPAWN_EGG, true, false);
+        Steward steward = ModEntities.STEWARD.get().create(server, null, at, EntitySpawnReason.SPAWN_ITEM_USE, true, false);
         if (steward == null || !level.noCollision(steward, steward.getBoundingBox())) {
             return InteractionResult.FAIL;
         }
         Player player = context.getPlayer();
         float yaw = player != null ? player.getYRot() + 180.0F : 0.0F;
-        steward.moveTo(steward.getX(), steward.getY(), steward.getZ(), yaw, 0.0F);
+        steward.snapTo(steward.getX(), steward.getY(), steward.getZ(), yaw, 0.0F);
         steward.setYHeadRot(yaw);
         steward.yBodyRot = yaw;
         steward.tuneTo(stack.get(ModDataComponents.RADIO_LINK.get()), stack.get(ModDataComponents.RADIO_ID.get()));
@@ -65,20 +65,20 @@ public class StewardItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
         RadioTuning.appendTuning(stack, tooltip);
         List<StockTarget> targets = stack.getOrDefault(ModDataComponents.STEWARD_TARGETS.get(), List.of());
         if (!targets.isEmpty()) {
-            tooltip.add(Component.translatable("tooltip.tarbound.steward.keeps", targets.size()).withStyle(ChatFormatting.AQUA));
+            tooltip.accept(Component.translatable("tooltip.tarbound.steward.keeps", targets.size()).withStyle(ChatFormatting.AQUA));
             for (int i = 0; i < Math.min(4, targets.size()); i++) {
-                tooltip.add(Component.translatable("tooltip.tarbound.steward.line", targets.get(i).keep(), targets.get(i).item().getHoverName())
+                tooltip.accept(Component.translatable("tooltip.tarbound.steward.line", targets.get(i).keep(), targets.get(i).item().getHoverName())
                         .withStyle(ChatFormatting.GRAY));
             }
             if (targets.size() > 4) {
-                tooltip.add(Component.translatable("tooltip.tarbound.steward.more", targets.size() - 4).withStyle(ChatFormatting.DARK_GRAY));
+                tooltip.accept(Component.translatable("tooltip.tarbound.steward.more", targets.size() - 4).withStyle(ChatFormatting.DARK_GRAY));
             }
         }
-        tooltip.add(Component.translatable("tooltip.tarbound.steward.what").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("tooltip.tarbound.steward.how").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.steward.what").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.steward.how").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

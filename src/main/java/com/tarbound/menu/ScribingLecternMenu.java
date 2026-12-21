@@ -1,4 +1,9 @@
 package com.tarbound.menu;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import com.tarbound.block.ScribingLecternBlockEntity;
 import com.tarbound.contract.ContractData;
@@ -9,7 +14,7 @@ import java.util.List;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import com.tarbound.registry.ModBlocks;
@@ -27,10 +32,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /**
  * The Scribing Lectern, a pattern terminal for Spirit Contracts. A blank contract goes in on the left; the
@@ -61,15 +62,15 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
     public final com.tarbound.contract.ContractDraft draft = new com.tarbound.contract.ContractDraft();
 
     private final ContainerLevelAccess access;
-    private final IItemHandlerModifiable pages;
+    private final ItemStacksResourceHandler pages;
 
-    public ScribingLecternMenu(int containerId, Inventory inventory, IItemHandlerModifiable pages, ContainerLevelAccess access) {
+    public ScribingLecternMenu(int containerId, Inventory inventory, ItemStacksResourceHandler pages, ContainerLevelAccess access) {
         super(ModMenus.SCRIBING_LECTERN.get(), containerId);
         this.access = access;
         this.pages = pages;
-        addSlot(new SlotItemHandler(pages, BLANK, BLANK_X, SLOT_Y));
+        addSlot(new ResourceHandlerSlot(pages, pages::set, BLANK, BLANK_X, SLOT_Y));
         // Written slot: filled by writing, or by hand with an existing contract to generalize.
-        addSlot(new SlotItemHandler(pages, WRITTEN, WRITTEN_X, SLOT_Y));
+        addSlot(new ResourceHandlerSlot(pages, pages::set, WRITTEN, WRITTEN_X, SLOT_Y));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, INV_Y + row * 18));
@@ -96,11 +97,11 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
      * Server: turn one blank contract into a written one. For a crafting-table recipe the contract is
      * built from the server's own copy of the recipe and remembers its id, so crafting stations can run it.
      */
-    public void write(ServerPlayer player, ContractData data, @javax.annotation.Nullable ResourceLocation craftingRecipe) {
+    public void write(ServerPlayer player, ContractData data, @javax.annotation.Nullable Identifier craftingRecipe) {
         if (craftingRecipe != null) {
             var holder = CraftingContracts.recipe(player.level(), craftingRecipe);
             if (holder == null) {
-                player.displayClientMessage(Component.translatable("gui.tarbound.lectern.crafting"), true);
+                player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.crafting"));
                 return;
             }
             data = CraftingContracts.describe(holder.value(), player.level().registryAccess());
@@ -115,42 +116,42 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
      * recipe accepts; without, only the exact items in the grid (and crafting stations keep to them).
      */
     public void writeCrafting(ServerPlayer player, java.util.List<ItemStack> grid, boolean substitutes) {
-        var level = player.level();
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
         java.util.List<ItemStack> ones = grid.stream().map(s -> s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1)).toList();
         var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, ones);
-        var found = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
+        var found = level.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
         if (found.isEmpty()) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.no_recipe"), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.no_recipe"));
             return;
         }
-        var holder = CraftingContracts.recipe(level, found.get().id());
+        var holder = CraftingContracts.recipe(level, found.get().id().identifier());
         if (holder == null) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.crafting"), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.crafting"));
             return;
         }
         ContractData data = substitutes
                 ? CraftingContracts.describe(holder.value(), level.registryAccess())
-                : CraftingContracts.withReturns(com.tarbound.contract.ContractDraft.exactCrafting(ones, holder.value().getResultItem(level.registryAccess())),
+                : CraftingContracts.withReturns(com.tarbound.contract.ContractDraft.exactCrafting(ones, com.tarbound.util.Recipes.result(holder.value())),
                         holder.value(), input);
-        finish(player, data, holder.id(), !substitutes);
+        finish(player, data, holder.id().identifier(), !substitutes);
     }
 
-    private void finish(ServerPlayer player, ContractData data, @javax.annotation.Nullable ResourceLocation craftingRecipe, boolean exact) {
+    private void finish(ServerPlayer player, ContractData data, @javax.annotation.Nullable Identifier craftingRecipe, boolean exact) {
         if (!data.isValid()) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.nothing"), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.nothing"));
             return;
         }
         if (!hasBlank()) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.need_blank"), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.need_blank"));
             return;
         }
         if (!writtenSlotFree()) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.take_written"), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.take_written"));
             return;
         }
-        ItemStack blank = pages.getStackInSlot(BLANK).copy();
+        ItemStack blank = com.tarbound.util.Slots.stack(pages, BLANK).copy();
         blank.shrink(1);
-        pages.setStackInSlot(BLANK, blank.isEmpty() ? ItemStack.EMPTY : blank);
+        com.tarbound.util.Slots.set(pages, BLANK, blank.isEmpty() ? ItemStack.EMPTY : blank);
         ItemStack written = new ItemStack(ModItems.SPIRIT_CONTRACT.get());
         written.set(ModDataComponents.CONTRACT.get(), data);
         if (craftingRecipe != null) {
@@ -159,7 +160,7 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
                 written.set(ModDataComponents.EXACT_ITEMS.get(), true);
             }
         }
-        pages.setStackInSlot(WRITTEN, written);
+        com.tarbound.util.Slots.set(pages, WRITTEN, written);
         access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 0.8F));
         broadcastChanges();
     }
@@ -183,9 +184,9 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
             return List.of();
         }
         List<ItemStack> alts = data.inputs().get(0);
-        return alts.get(0).getTags()
+        return alts.get(0).tags()
                 .filter(t -> alts.stream().allMatch(a -> a.is(t)))
-                .filter(t -> BuiltInRegistries.ITEM.getTag(t).map(HolderSet::size).orElse(0) > 1)
+                .filter(t -> BuiltInRegistries.ITEM.get(t).map(HolderSet::size).orElse(0) > 1)
                 .sorted(Comparator.comparingInt((TagKey<Item> t) -> switch (t.location().getNamespace()) {
                     case "create" -> 0;
                     case "c" -> 1;
@@ -195,19 +196,19 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
     }
 
     /** Server: turn the written one-input contract into a standing contract for {@code tagId}. */
-    public void generalize(ServerPlayer player, ResourceLocation tagId) {
+    public void generalize(ServerPlayer player, Identifier tagId) {
         ContractData data = generalizable();
         if (data == null) {
             return;
         }
         TagKey<Item> tag = TagKey.create(Registries.ITEM, tagId);
         if (!candidateTags(data).contains(tag)) {
-            player.displayClientMessage(Component.translatable("gui.tarbound.lectern.bad_tag", "#" + tagId), true);
+            player.sendOverlayMessage(Component.translatable("gui.tarbound.lectern.bad_tag", "#" + tagId));
             return;
         }
         ItemStack standing = new ItemStack(ModItems.SPIRIT_CONTRACT.get());
         standing.set(ModDataComponents.STANDING.get(), new StandingOrder(tag, Math.max(1, data.inputs().get(0).get(0).getCount())));
-        pages.setStackInSlot(WRITTEN, standing);
+        com.tarbound.util.Slots.set(pages, WRITTEN, standing);
         access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 0.6F));
         broadcastChanges();
     }

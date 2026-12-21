@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "tarbound:tar_antenna"
-    },
-    {
-      "item": "minecraft:ender_eye"
-    }
+    "tarbound:tar_antenna",
+    "minecraft:ender_eye"
   ],
   "result": {
     "id": "tarbound:transient_antenna",

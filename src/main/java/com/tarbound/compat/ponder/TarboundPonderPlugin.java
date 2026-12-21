@@ -2,10 +2,10 @@ package com.tarbound.compat.ponder;
 
 import com.tarbound.Tarbound;
 import com.tarbound.registry.ModItems;
-import net.createmod.ponder.api.registration.PonderPlugin;
-import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
-import net.createmod.ponder.api.registration.PonderTagRegistrationHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.createmod.ponder.api.client.registration.PonderPlugin;
+import net.createmod.ponder.api.client.registration.PonderSceneRegistrationHelper;
+import net.createmod.ponder.api.client.registration.PonderTagRegistrationHelper;
+import net.minecraft.resources.Identifier;
 
 /**
  * Ponder (optional, client): hold the ponder key over Tarbound items to watch how they work. Ships with
@@ -18,15 +18,15 @@ public class TarboundPonderPlugin implements PonderPlugin {
     }
 
     @Override
-    public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
-        ResourceLocation font = ModItems.SCRYING_FONT.getId();
-        ResourceLocation bucket = ModItems.TAR_BUCKET.getId();
-        ResourceLocation antenna = ModItems.TAR_ANTENNA.getId();
-        ResourceLocation reliquary = ModItems.RELIQUARY.getId();
-        ResourceLocation lectern = ModItems.SCRIBING_LECTERN.getId();
-        ResourceLocation blank = ModItems.BLANK_CONTRACT.getId();
-        ResourceLocation contract = ModItems.SPIRIT_CONTRACT.getId();
-        ResourceLocation board = ModItems.SPIRIT_BOARD.getId();
+    public void registerScenes(PonderSceneRegistrationHelper<Identifier> helper) {
+        Identifier font = ModItems.SCRYING_FONT.getId();
+        Identifier bucket = ModItems.TAR_BUCKET.getId();
+        Identifier antenna = ModItems.TAR_ANTENNA.getId();
+        Identifier reliquary = ModItems.RELIQUARY.getId();
+        Identifier lectern = ModItems.SCRIBING_LECTERN.getId();
+        Identifier blank = ModItems.BLANK_CONTRACT.getId();
+        Identifier contract = ModItems.SPIRIT_CONTRACT.getId();
+        Identifier board = ModItems.SPIRIT_BOARD.getId();
 
         // Registration order is the order an item's scenes play in. The radio walks the whole story.
         helper.forComponents(font, bucket).addStoryBoard("tar_pool", TarboundScenes::tarPool);
@@ -43,11 +43,12 @@ public class TarboundPonderPlugin implements PonderPlugin {
 
     /** One "Tarbound" category in the ponder index, holding every item with a scene. */
     @Override
-    public void registerTags(PonderTagRegistrationHelper<ResourceLocation> helper) {
-        ResourceLocation tag = Tarbound.id("tarbound");
+    public void registerTags(PonderTagRegistrationHelper<Identifier> helper) {
+        Identifier tag = Tarbound.id("tarbound");
         helper.registerTag(tag)
                 .addToIndex()
-                .item(ModItems.SCRYING_FONT.get(), true, false)
+                // a texture, not .item(): ItemStacks cannot be made before data components are bound (26.1)
+                .icon(tag)
                 .title("Tarbound")
                 .description("Tar pools, haunted radios and machine spirits")
                 .register();

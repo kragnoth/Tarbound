@@ -1,4 +1,6 @@
 package com.tarbound.contract;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import java.util.UUID;
 import javax.annotation.Nullable;
@@ -27,30 +29,24 @@ public record CraftOrder(int id, BlockPos shadePos, @Nullable UUID requester, It
         return fluid.isEmpty() ? output.getHoverName() : fluid.getHoverName();
     }
 
-    public CompoundTag save(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
+    public void save(ValueOutput tag) {
         tag.putInt("id", id);
         tag.putLong("shade", shadePos.asLong());
-        if (requester != null) {
-            tag.putUUID("requester", requester);
-        }
+        tag.storeNullable("requester", net.minecraft.core.UUIDUtil.CODEC, requester);
         if (!output.isEmpty()) {
-            tag.put("output", output.save(registries));
+            tag.store("output", ItemStack.CODEC, output);
         }
         if (!fluid.isEmpty()) {
-            tag.put("fluid", fluid.save(registries));
+            tag.store("fluid", FluidStack.CODEC, fluid);
         }
         tag.putLong("amount", amount);
-        if (vesselEntity != null) {
-            tag.putUUID("vessel_entity", vesselEntity); // 0.67: a Steward holds this order, not a Shade at shadePos
-        }
-        return tag;
+        tag.storeNullable("vessel_entity", net.minecraft.core.UUIDUtil.CODEC, vesselEntity); // a Steward holds this order, not a Shade at shadePos
     }
 
-    public static CraftOrder load(CompoundTag tag, HolderLookup.Provider registries) {
-        return new CraftOrder(tag.getInt("id"), BlockPos.of(tag.getLong("shade")),
-                tag.hasUUID("requester") ? tag.getUUID("requester") : null,
-                ItemStack.parseOptional(registries, tag.getCompound("output")), FluidStack.parseOptional(registries, tag.getCompound("fluid")),
-                tag.getLong("amount"), tag.hasUUID("vessel_entity") ? tag.getUUID("vessel_entity") : null);
+    public static CraftOrder load(ValueInput tag) {
+        return new CraftOrder(tag.getIntOr("id", 0), BlockPos.of(tag.getLongOr("shade", 0L)),
+                tag.read("requester", net.minecraft.core.UUIDUtil.CODEC).orElse(null),
+                tag.read("output", ItemStack.CODEC).orElse(ItemStack.EMPTY), tag.read("fluid", FluidStack.CODEC).orElse(FluidStack.EMPTY),
+                tag.getLongOr("amount", 0L), tag.read("vessel_entity", net.minecraft.core.UUIDUtil.CODEC).orElse(null));
     }
 }

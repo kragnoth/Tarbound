@@ -46,7 +46,7 @@ public final class Spirit {
         if (stack.isEmpty()) {
             return 0;
         }
-        Integer v = stack.getItemHolder().getData(OFFERINGS);
+        Integer v = stack.typeHolder().getData(OFFERINGS);
         return v == null ? 0 : v;
     }
 

@@ -11,7 +11,7 @@ public final class TarFluid {
     private TarFluid() {}
 
     private static boolean hot(LevelReader level) {
-        return level.dimensionType().ultraWarm();
+        return level.environmentAttributes().getDimensionValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES);
     }
 
     public static class Source extends BaseFlowingFluid.Source {

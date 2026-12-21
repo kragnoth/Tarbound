@@ -32,7 +32,7 @@ public final class RecipeFill {
         for (ContentsPayload.Entry e : menu.clientEntries()) {
             available.merge(ItemKey.of(e.proto()), e.count(), Long::sum);
         }
-        for (ItemStack s : player.getInventory().items) {
+        for (ItemStack s : player.getInventory().getNonEquipmentItems()) {
             if (!s.isEmpty()) {
                 available.merge(ItemKey.of(s), (long) s.getCount(), Long::sum);
             }
@@ -114,7 +114,7 @@ public final class RecipeFill {
         for (int i = 0; i < FillGridPayload.GRID; i++) {
             grid.add(i < slots.size() ? slots.get(i) : List.of());
         }
-        PacketDistributor.sendToServer(new FillGridPayload(menu.containerId, grid, max));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new FillGridPayload(menu.containerId, grid, max));
     }
 
     /**
@@ -245,7 +245,7 @@ public final class RecipeFill {
     /** The current snapshot for {@code menu}; {@code includeGrid}: count the crafting grid as available. */
     public static Snapshot snapshot(ScryingFontMenu menu, Player player, boolean includeGrid) {
         long sig = 17;
-        for (ItemStack s : player.getInventory().items) {
+        for (ItemStack s : player.getInventory().getNonEquipmentItems()) {
             sig = sig * 31 + stackSig(s);
         }
         for (int i = ScryingFontMenu.GRID_START; i < ScryingFontMenu.GRID_END; i++) {

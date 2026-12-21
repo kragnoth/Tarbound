@@ -1,4 +1,6 @@
 package com.tarbound.entity;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import com.tarbound.block.ScryingFontBlockEntity;
 import com.tarbound.block.ShadeBlockEntity;
@@ -79,7 +81,7 @@ public class Steward extends PathfinderMob implements OrderVessel {
 
     private static final EntityDataAccessor<Boolean> DATA_WORKING = SynchedEntityData.defineId(Steward.class, EntityDataSerializers.BOOLEAN);
 
-    private static final DustParticleOptions TAR_BEAD = new DustParticleOptions(new Vector3f(0.06F, 0.05F, 0.05F), 0.7F);
+    private static final DustParticleOptions TAR_BEAD = new DustParticleOptions(0x0F0D0D, 0.7F);
 
     /** What a target is up to, as the screen shows it. */
     public enum Status {
@@ -173,21 +175,21 @@ public class Steward extends PathfinderMob implements OrderVessel {
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         boolean creative = source.getEntity() instanceof Player p && p.getAbilities().instabuild;
         if (!creative && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     @Override
     public void die(DamageSource source) {
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             dropOrder();
             boolean creative = source.getEntity() instanceof Player p && p.getAbilities().instabuild;
             if (!creative) {
-                spawnAtLocation(toItem());
+                spawnAtLocation((ServerLevel) level(), toItem());
             }
         }
         super.die(source);
@@ -197,7 +199,7 @@ public class Steward extends PathfinderMob implements OrderVessel {
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {}
 
     @Override
-    protected boolean shouldDropLoot() {
+    protected boolean shouldDropLoot(ServerLevel level) {
         return false;
     }
 
@@ -318,7 +320,7 @@ public class Steward extends PathfinderMob implements OrderVessel {
     public void tick() {
         super.tick();
         Level level = level();
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             leak();
             return;
         }
@@ -473,7 +475,7 @@ public class Steward extends PathfinderMob implements OrderVessel {
         }
         Level level = level();
         if (player.isSecondaryUseActive() && player.getItemInHand(hand).isEmpty()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 dropOrder();
                 ItemStack item = toItem();
                 if (!player.getInventory().add(item)) {
@@ -482,17 +484,17 @@ public class Steward extends PathfinderMob implements OrderVessel {
                 level.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL, 0.5F, 0.6F);
                 discard();
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (radio() == null) {
-                sp.displayClientMessage(Component.translatable(link == null ? "message.tarbound.steward.untuned"
-                        : "message.tarbound.steward.no_radio").withStyle(ChatFormatting.GRAY), true);
+                sp.sendOverlayMessage(Component.translatable(link == null ? "message.tarbound.steward.untuned"
+                        : "message.tarbound.steward.no_radio").withStyle(ChatFormatting.GRAY));
             }
             sp.openMenu(new SimpleMenuProvider((id, inv, p) -> com.tarbound.menu.StewardMenu.server(id, inv, this), getDisplayName()),
                     buf -> buf.writeVarInt(getId()));
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     /** As an item: its tuning and list come along. */
@@ -615,7 +617,7 @@ public class Steward extends PathfinderMob implements OrderVessel {
                 int chunk = (int) Math.min(n, proto.getMaxStackSize());
                 ItemStack rest = net != null ? net.insert(proto.copyWithCount(chunk)) : proto.copyWithCount(chunk);
                 if (!rest.isEmpty()) {
-                    spawnAtLocation(rest);
+                    spawnAtLocation((ServerLevel) level(), rest);
                 }
                 n -= chunk;
             }
@@ -643,68 +645,32 @@ public class Steward extends PathfinderMob implements OrderVessel {
     // ------------------------------------------------------------------------------------------ save
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        if (link != null) {
-            GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, link).result().ifPresent(t -> tag.put("link", t));
-            if (linkId != null) {
-                tag.putUUID("link_id", linkId);
-            }
-        }
-        var ops = registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        StockTarget.LIST_CODEC.encodeStart(ops, targets).result().ifPresent(t -> tag.put("targets", t));
-        tag.putInt("order", orderId);
-        ListTag items = new ListTag();
-        for (Map.Entry<ItemKey, Long> e : held.entrySet()) {
-            CompoundTag t = new CompoundTag();
-            t.put("item", e.getKey().proto().save(registryAccess()));
-            t.putLong("n", e.getValue());
-            items.add(t);
-        }
-        tag.put("held", items);
-        ListTag fluids = new ListTag();
-        for (Map.Entry<FluidKey, Long> e : heldFluids.entrySet()) {
-            CompoundTag t = new CompoundTag();
-            t.put("fluid", e.getKey().proto().save(registryAccess()));
-            t.putLong("n", e.getValue());
-            fluids.add(t);
-        }
-        tag.put("held_fluids", fluids);
+    public void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.storeNullable("link", GlobalPos.CODEC, link);
+        output.storeNullable("link_id", net.minecraft.core.UUIDUtil.CODEC, link == null ? null : linkId);
+        output.store("targets", StockTarget.LIST_CODEC, targets);
+        output.putInt("order", orderId);
+        com.tarbound.util.Held.saveItems(output.childrenList("held"), held);
+        com.tarbound.util.Held.saveFluids(output.childrenList("held_fluids"), heldFluids);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        link = tag.contains("link") ? GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("link")).result().orElse(null) : null;
-        linkId = tag.hasUUID("link_id") ? tag.getUUID("link_id") : null;
-        var ops = registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        setTargets(tag.contains("targets") ? StockTarget.LIST_CODEC.parse(ops, tag.get("targets")).result().orElse(List.of()) : List.of());
-        orderId = tag.getInt("order");
-        held.clear();
-        ListTag items = tag.getList("held", Tag.TAG_COMPOUND);
-        for (int i = 0; i < items.size(); i++) {
-            CompoundTag t = items.getCompound(i);
-            ItemStack s = ItemStack.parseOptional(registryAccess(), t.getCompound("item"));
-            if (!s.isEmpty()) {
-                held.merge(ItemKey.of(s), t.getLong("n"), Long::sum);
-            }
-        }
-        heldFluids.clear();
-        ListTag fl = tag.getList("held_fluids", Tag.TAG_COMPOUND);
-        for (int i = 0; i < fl.size(); i++) {
-            CompoundTag t = fl.getCompound(i);
-            FluidStack f = FluidStack.parseOptional(registryAccess(), t.getCompound("fluid"));
-            if (!f.isEmpty()) {
-                heldFluids.merge(FluidKey.of(f), t.getLong("n"), Long::sum);
-            }
-        }
+    public void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        link = input.read("link", GlobalPos.CODEC).orElse(null);
+        linkId = input.read("link_id", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+        setTargets(input.read("targets", StockTarget.LIST_CODEC).orElse(List.of()));
+        orderId = input.getIntOr("order", 0);
+        com.tarbound.util.Held.loadItems(input.childrenListOrEmpty("held"), held);
+        com.tarbound.util.Held.loadFluids(input.childrenListOrEmpty("held_fluids"), heldFluids);
     }
 
     /** A Steward that lost its order (its radio forgot it while this was unloaded) gives the stock back. */
     @Override
     public void aiStep() {
         super.aiStep();
-        if (!level().isClientSide && orderId != 0 && (tickCount + getId()) % 100 == 0) {
+        if (!level().isClientSide() && orderId != 0 && (tickCount + getId()) % 100 == 0) {
             ScryingFontBlockEntity font = radio();
             if (font != null && !font.hasOrder(orderId)) {
                 release(font.network());

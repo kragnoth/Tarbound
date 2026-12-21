@@ -2,11 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "minecraft:paper" },
-    { "item": "minecraft:paper" },
-    { "item": "minecraft:paper" },
-    { "item": "minecraft:ink_sac" },
-    { "tag": "minecraft:soul_fire_base_blocks" }
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:ink_sac",
+    "#minecraft:soul_fire_base_blocks"
   ],
-  "result": { "id": "tarbound:blank_contract", "count": 3 }
+  "result": {
+    "id": "tarbound:blank_contract",
+    "count": 3
+  }
 }

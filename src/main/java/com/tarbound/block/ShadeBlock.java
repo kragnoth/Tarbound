@@ -46,7 +46,7 @@ public class ShadeBlock extends Block implements EntityBlock {
     @javax.annotation.Nullable
     public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level, BlockState state,
             net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        if (level.isClientSide || type != com.tarbound.registry.ModBlockEntities.SHADE.get()) {
+        if (level.isClientSide() || type != com.tarbound.registry.ModBlockEntities.SHADE.get()) {
             return null;
         }
         return (l, p, s, be) -> ShadeBlockEntity.serverTick(l, p, s, (ShadeBlockEntity) be);
@@ -69,13 +69,13 @@ public class ShadeBlock extends Block implements EntityBlock {
 
     /** A Votive Skull raises its rank by one, up to the top rank. */
     @Override
-    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
+    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(com.tarbound.registry.ModItems.VOTIVE_SKULL.get())) {
-            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (level.isClientSide) {
-            return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        if (level.isClientSide()) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if (level.getBlockEntity(pos) instanceof ShadeBlockEntity shade) {
             if (shade.rankUp()) {
@@ -84,19 +84,19 @@ public class ShadeBlock extends Block implements EntityBlock {
                 if (level instanceof net.minecraft.server.level.ServerLevel sl) {
                     sl.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 12, 0.3, 0.4, 0.3, 0.02);
                 }
-                player.displayClientMessage(Component.translatable("message.tarbound.shade.ranked", shade.rank(), shade.capacity())
-                        .withStyle(ChatFormatting.DARK_AQUA), true);
+                player.sendOverlayMessage(Component.translatable("message.tarbound.shade.ranked", shade.rank(), shade.capacity())
+                        .withStyle(ChatFormatting.DARK_AQUA));
             } else {
-                player.displayClientMessage(Component.translatable("message.tarbound.shade.max_rank").withStyle(ChatFormatting.GRAY), true);
+                player.sendOverlayMessage(Component.translatable("message.tarbound.shade.max_rank").withStyle(ChatFormatting.GRAY));
             }
         }
-        return net.minecraft.world.ItemInteractionResult.CONSUME;
+        return net.minecraft.world.InteractionResult.CONSUME;
     }
 
     /** A plain click says what it's up to. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ShadeBlockEntity shade) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ShadeBlockEntity shade) {
             Component msg;
             if (shade.link() == null) {
                 msg = Component.translatable("message.tarbound.shade.untuned");
@@ -105,24 +105,9 @@ public class ShadeBlock extends Block implements EntityBlock {
             } else {
                 msg = Component.translatable("message.tarbound.shade.busy", shade.held().size() + shade.heldFluids().size());
             }
-            player.displayClientMessage(msg.copy().withStyle(ChatFormatting.DARK_AQUA), true);
+            player.sendOverlayMessage(msg.copy().withStyle(ChatFormatting.DARK_AQUA));
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    /** Broken mid-order: the order is called off and the radio gets its stock back (or it spills here). */
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide && level.getBlockEntity(pos) instanceof ShadeBlockEntity shade && !shade.free()) {
-            ScryingFontBlockEntity font = shade.radio();
-            if (font != null) {
-                font.cancelOrder(shade.orderId(), shade);
-            }
-            if (!shade.free()) {
-                shade.release(null);
-            }
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        return InteractionResult.SUCCESS;
     }
 
     @Override

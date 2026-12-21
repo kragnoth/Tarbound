@@ -11,7 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.SimpleMenuProvider;
@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.util.StringRepresentable;
@@ -54,10 +54,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class ReliquaryBlock extends Block implements EntityBlock {
     /** The gold glint of a Reliquary whose spirits are hoarding. */
-    public static final DustParticleOptions HOARD_GOLD = new DustParticleOptions(new org.joml.Vector3f(1.0F, 0.78F, 0.2F), 1.0F);
+    public static final DustParticleOptions HOARD_GOLD = new DustParticleOptions(0xFFC733, 1.0F);
 
     public static final MapCodec<ReliquaryBlock> CODEC = simpleCodec(ReliquaryBlock::new);
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     /** Which of five angles the book lies at under the skull. */
     public static final IntegerProperty BOOK = IntegerProperty.create("book", 0, 4);
     /** Which of five cover colours the book has. */
@@ -194,16 +194,16 @@ public class ReliquaryBlock extends Block implements EntityBlock {
                 || be instanceof net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity) {
             return false;
         }
-        if (level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, st, be, null) != null
-                || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, pos, st, be, null) != null
-                || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, pos, st, be, null) != null) {
+        if (level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, pos, st, be, null) != null
+                || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, pos, st, be, null) != null
+                || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, pos, st, be, null) != null) {
             return true;
         }
         // Side-configured machines may only answer for a side.
         for (Direction d : Direction.values()) {
-            if (level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, st, be, d) != null
-                    || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, pos, st, be, d) != null
-                    || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, pos, st, be, d) != null) {
+            if (level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, pos, st, be, d) != null
+                    || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, pos, st, be, d) != null
+                    || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, pos, st, be, d) != null) {
                 return true;
             }
         }
@@ -260,7 +260,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         // The skull turns to watch whoever bound it; the book under it falls however it falls.
-        RandomSource random = context.getLevel().random;
+        RandomSource random = context.getLevel().getRandom();
         // The book lies against the block clicked on: that's the machine it works.
         return defaultBlockState()
                 .setValue(ATTACH, Attach.of(context.getClickedFace().getOpposite()))
@@ -292,7 +292,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
         if (type != ModBlockEntities.RELIQUARY.get()) {
             return null;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return (l, p, s, be) -> ReliquaryBlockEntity.clientTick(l, p, s, (ReliquaryBlockEntity) be);
         }
         return (l, p, s, be) -> ReliquaryBlockEntity.serverTick(l, p, s, (ReliquaryBlockEntity) be);
@@ -311,7 +311,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
 
     /** The comparator signal of the machine it faces (0 when facing all sides, nothing, or an unloaded chunk). */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         Attach a = state.getValue(ATTACH);
         if (a.dir == null) {
             return 0;
@@ -330,7 +330,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
         }
         depth[0]++;
         try {
-            return machineState.getAnalogOutputSignal(level, machine);
+            return machineState.getAnalogOutputSignal(level, machine, net.minecraft.core.Direction.UP);
         } finally {
             depth[0]--;
         }
@@ -340,7 +340,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
     @Override
     public void onNeighborChange(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, BlockPos neighbor) {
         Attach a = state.getValue(ATTACH);
-        if (a.dir != null && neighbor.equals(pos.relative(a.dir)) && level instanceof Level l && !l.isClientSide) {
+        if (a.dir != null && neighbor.equals(pos.relative(a.dir)) && level instanceof Level l && !l.isClientSide()) {
             int[] depth = com.tarbound.Tarbound.PASS_THROUGH_DEPTH.get();
             if (depth[0] > 0) {
                 return; // already passing an update on: a machine that echoes it back mustn't start a loop
@@ -356,16 +356,16 @@ public class ReliquaryBlock extends Block implements EntityBlock {
 
     /** Redstone dust switches this Reliquary's anti-magnet ward on or off (the dust isn't used up). */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
         if (TransientAntennaBlock.isWrench(stack)) {
             // A wrench turns it to face the next side; after the six sides, all of them at once.
             Attach next = state.getValue(ATTACH).next();
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 level.setBlock(pos, state.setValue(ATTACH, next), Block.UPDATE_ALL);
                 level.playSound(null, pos, SoundEvents.BONE_BLOCK_PLACE, SoundSource.BLOCKS, 0.7F, 1.2F);
-                player.displayClientMessage(Component.translatable("message.tarbound.reliquary.attach",
-                        Component.translatable("attach.tarbound." + next.getSerializedName())).withStyle(ChatFormatting.DARK_AQUA), true);
+                player.sendOverlayMessage(Component.translatable("message.tarbound.reliquary.attach",
+                        Component.translatable("attach.tarbound." + next.getSerializedName())).withStyle(ChatFormatting.DARK_AQUA));
                 if (level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
                     reliquary.targetsChanged();
                 }
@@ -373,36 +373,36 @@ public class ReliquaryBlock extends Block implements EntityBlock {
                     com.tarbound.TarboundAdvancements.award(player, com.tarbound.TarboundAdvancements.ALL_SIDES);
                 }
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         if (stack.is(net.minecraft.tags.ItemTags.CANDLES)) {
             // A candle offered to the spirit opens one more contract slot (the candle joins the ring).
-            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
+            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
                 if (reliquary.unlockSlot()) {
                     if (!player.getAbilities().instabuild) {
                         stack.shrink(1);
                     }
                     level.playSound(null, pos, SoundEvents.CAKE_ADD_CANDLE, SoundSource.BLOCKS, 1.0F, 0.8F + reliquary.unlocked() * 0.05F);
                     level.playSound(null, pos, SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 0.5F, 1.2F);
-                    player.displayClientMessage(Component.translatable("message.tarbound.reliquary.slots",
-                            reliquary.unlocked(), ReliquaryBlockEntity.CONTRACT_SLOTS).withStyle(ChatFormatting.GOLD), true);
+                    player.sendOverlayMessage(Component.translatable("message.tarbound.reliquary.slots",
+                            reliquary.unlocked(), ReliquaryBlockEntity.CONTRACT_SLOTS).withStyle(ChatFormatting.GOLD));
                     if (reliquary.unlocked() >= 16) {
                         com.tarbound.TarboundAdvancements.award(player, com.tarbound.TarboundAdvancements.SIXTEEN_CANDLES);
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("message.tarbound.reliquary.slots_full")
-                            .withStyle(ChatFormatting.GRAY), true);
+                    player.sendOverlayMessage(Component.translatable("message.tarbound.reliquary.slots_full")
+                            .withStyle(ChatFormatting.GRAY));
                 }
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         // The spirits' hoard (the anti-magnet ward): toss the greedy spirits a gold nugget and they won't let other
         // mods' magnets take what lands near their machine. The nugget is spent when the hoard starts; a nugget
         // shown again lets go for free. (Before 0.58 this was redstone dust; the save key is still anti_magnet.)
         if (!stack.is(Items.GOLD_NUGGET)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
             boolean was = reliquary.antiMagnet();
             reliquary.toggleAntiMagnet();
             boolean on = reliquary.antiMagnet();
@@ -411,33 +411,33 @@ public class ReliquaryBlock extends Block implements EntityBlock {
             }
             level.playSound(null, pos, on ? SoundEvents.RESPAWN_ANCHOR_CHARGE : SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
                     SoundSource.BLOCKS, 0.5F, 1.4F);
-            player.displayClientMessage(Component.translatable(on ? "message.tarbound.anti_magnet.on" : "message.tarbound.anti_magnet.off",
-                    (int) AntiMagnet.radius()).withStyle(on ? ChatFormatting.RED : ChatFormatting.GRAY), true);
+            player.sendOverlayMessage(Component.translatable(on ? "message.tarbound.anti_magnet.on" : "message.tarbound.anti_magnet.off",
+                    (int) AntiMagnet.radius()).withStyle(on ? ChatFormatting.RED : ChatFormatting.GRAY));
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (player.isSecondaryUseActive()) {
             // Shift, empty hand: take back the last candle, and the contract in the slot it closes.
-            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
+            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
                 ItemStack contract = reliquary.lockSlot();
                 if (contract == null) {
-                    player.displayClientMessage(Component.translatable("message.tarbound.reliquary.last_slot").withStyle(ChatFormatting.GRAY), true);
+                    player.sendOverlayMessage(Component.translatable("message.tarbound.reliquary.last_slot").withStyle(ChatFormatting.GRAY));
                 } else {
                     giveOrDrop(player, new ItemStack(Items.CANDLE));
                     if (!contract.isEmpty()) {
                         giveOrDrop(player, contract);
                     }
                     level.playSound(null, pos, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    player.displayClientMessage(Component.translatable("message.tarbound.reliquary.slots",
-                            reliquary.unlocked(), ReliquaryBlockEntity.CONTRACT_SLOTS).withStyle(ChatFormatting.GOLD), true);
+                    player.sendOverlayMessage(Component.translatable("message.tarbound.reliquary.slots",
+                            reliquary.unlocked(), ReliquaryBlockEntity.CONTRACT_SLOTS).withStyle(ChatFormatting.GOLD));
                 }
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
             Component title = reliquary.customName() != null ? reliquary.customName() : TITLE;
             String name = reliquary.customNameString();
             player.openMenu(new SimpleMenuProvider(
@@ -449,7 +449,7 @@ public class ReliquaryBlock extends Block implements EntityBlock {
                         buf.writeUtf(name, ReliquaryBlockEntity.MAX_NAME_LENGTH * 4);
                     });
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     private static void giveOrDrop(Player player, ItemStack stack) {
@@ -458,17 +458,6 @@ public class ReliquaryBlock extends Block implements EntityBlock {
         }
     }
 
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ReliquaryBlockEntity reliquary) {
-            reliquary.dropContents(level, pos);
-            if (reliquary.antiMagnet()) {
-                AntiMagnet.release(level, pos); // let magnets have the items again
-            }
-            AntiMagnet.setWard(level, pos, false);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {

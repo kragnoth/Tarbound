@@ -1,4 +1,9 @@
 package com.tarbound.menu;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import com.tarbound.block.ReliquaryBlockEntity;
 import com.tarbound.registry.ModBlocks;
@@ -11,9 +16,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /** The reliquary's eighteen contract slots (6x3, opened with candles) and the player inventory. */
 public class ReliquaryMenu extends AbstractContainerMenu {
@@ -26,7 +28,7 @@ public class ReliquaryMenu extends AbstractContainerMenu {
     private final String initialName;
     private final int unlocked;
 
-    public ReliquaryMenu(int containerId, Inventory inventory, IItemHandler contracts, ContainerLevelAccess access, BlockPos pos, String name,
+    public ReliquaryMenu(int containerId, Inventory inventory, ItemStacksResourceHandler contracts, ContainerLevelAccess access, BlockPos pos, String name,
             int unlocked) {
         super(ModMenus.RELIQUARY.get(), containerId);
         this.access = access;
@@ -37,7 +39,7 @@ public class ReliquaryMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 6; col++) {
                 int index = col + row * 6;
-                addSlot(new SlotItemHandler(contracts, index, 35 + col * 18, 17 + row * 18) {
+                addSlot(new ResourceHandlerSlot(contracts, contracts::set, index, 35 + col * 18, 17 + row * 18) {
                     @Override
                     public boolean isActive() {
                         return index < ReliquaryMenu.this.unlocked; // still waiting for its candle
@@ -56,14 +58,15 @@ public class ReliquaryMenu extends AbstractContainerMenu {
     }
 
     public static ReliquaryMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        ItemStackHandler mirror = new ItemStackHandler(SLOTS) {
+        ItemStacksResourceHandler mirror = new ItemStacksResourceHandler(SLOTS) {
             @Override
-            public boolean isItemValid(int slot, ItemStack stack) {
+            public boolean isValid(int slot, ItemResource resource) {
+                ItemStack stack = resource.toStack(1);
                 return ReliquaryBlockEntity.isContract(stack);
             }
 
             @Override
-            public int getSlotLimit(int slot) {
+            protected int getCapacity(int slot, ItemResource resource) {
                 return 1;
             }
         };

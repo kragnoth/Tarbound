@@ -4,7 +4,7 @@ import com.tarbound.block.ReliquaryBlockEntity;
 import com.tarbound.menu.OssuaryMenu;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -58,7 +58,10 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         if (in(mx, my, prevX(), arrowY(), ARROW_W, 10)) {
             turn(-1);
             return true;
@@ -77,7 +80,7 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
             }
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -105,14 +108,14 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
     }
 
     @Override
-    protected void renderExtras(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderExtras(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // page arrows
         boolean canBack = menu.page() > 0;
         boolean canOn = menu.page() < menu.pages() - 1;
         arrow(g, prevX(), "<", canBack, in(mouseX, mouseY, prevX(), arrowY(), ARROW_W, 10));
         arrow(g, nextX(), ">", canOn, in(mouseX, mouseY, nextX(), arrowY(), ARROW_W, 10));
         String pages = (menu.page() + 1) + "/" + menu.pages();
-        g.drawString(font, pages, prevX() - 4 - font.width(pages), arrowY() + 1, C_TEXT_DIM, false);
+        g.text(font, pages, prevX() - 4 - font.width(pages), arrowY() + 1, C_TEXT_DIM, false);
 
         int start = menu.page() * OssuaryMenu.PER_PAGE;
         int hovered = nameAt(mouseX, mouseY);
@@ -129,25 +132,24 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
             // the machine's icon, half size, then the name
             ItemStack icon = new ItemStack(entry.machineState().getBlock().asItem());
             if (!icon.isEmpty()) {
-                g.pose().pushPose();
-                g.pose().translate(leftPos + 8, y, 0);
-                g.pose().scale(0.5F, 0.5F, 1.0F);
-                g.renderItem(icon, 0, 0);
-                g.pose().popPose();
+                g.pose().pushMatrix();
+                g.pose().translate(leftPos + 8, y);
+                g.pose().scale(0.5F, 0.5F);
+                g.item(icon, 0, 0);
+                g.pose().popMatrix();
             }
             boolean lit = entry.machine().equals(MachineHighlight.target());
             String label = font.plainSubstrByWidth(name(entry).getString(), imageWidth - 30);
-            g.drawString(font, label, leftPos + 18, y + 1, lit ? C_SPIRIT : C_TEXT, false);
+            g.text(font, label, leftPos + 18, y + 1, lit ? C_SPIRIT : C_TEXT, false);
             // slots still waiting for a candle
             for (int s = entry.unlocked(); s < OssuaryMenu.SLOTS_PER; s++) {
                 Slot slot = menu.slots.get(e * OssuaryMenu.SLOTS_PER + s);
                 int sx = leftPos + slot.x;
                 int sy = topPos + slot.y;
-                g.renderItem(new ItemStack(Items.CANDLE), sx, sy);
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 200);
+                g.item(new ItemStack(Items.CANDLE), sx, sy);
+                g.pose().pushMatrix();
                 g.fill(sx, sy, sx + 16, sy + 16, 0xB0100C0A);
-                g.pose().popPose();
+                g.pose().popMatrix();
             }
         }
     }
@@ -162,20 +164,20 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
         return entry.machineState().isAir() ? Component.translatable("gui.tarbound.ossuary.nothing") : entry.machineState().getBlock().getName();
     }
 
-    private void arrow(GuiGraphics g, int x, String label, boolean enabled, boolean hover) {
+    private void arrow(GuiGraphicsExtractor g, int x, String label, boolean enabled, boolean hover) {
         g.fill(x, arrowY(), x + ARROW_W, arrowY() + 10, enabled && hover ? C_PANEL_HI : C_SLOT_HI);
-        g.drawString(font, label, x + (ARROW_W - font.width(label)) / 2, arrowY() + 1, enabled ? C_TEXT : C_TEXT_DIM, false);
+        g.text(font, label, x + (ARROW_W - font.width(label)) / 2, arrowY() + 1, enabled ? C_TEXT : C_TEXT_DIM, false);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         int e = nameAt(mouseX, mouseY);
         if (e >= 0) {
             OssuaryMenu.Entry entry = menu.entries().get(e);
             boolean lit = entry.machine().equals(MachineHighlight.target());
             var p = entry.machine();
-            g.renderComponentTooltip(font, List.of(
+            g.setComponentTooltipForNextFrame(font, List.of(
                     name(entry).copy().withStyle(ChatFormatting.WHITE),
                     Component.translatable("gui.tarbound.ossuary.at", p.getX(), p.getY(), p.getZ()).withStyle(ChatFormatting.GRAY),
                     Component.translatable(lit ? "gui.tarbound.ossuary.hide" : "gui.tarbound.ossuary.show").withStyle(ChatFormatting.DARK_AQUA)),
@@ -189,7 +191,7 @@ public class OssuaryScreen extends TarContainerScreen<OssuaryMenu> {
             for (int s = entry.unlocked(); s < ReliquaryBlockEntity.CONTRACT_SLOTS; s++) {
                 Slot slot = menu.slots.get((start + i) * OssuaryMenu.SLOTS_PER + s);
                 if (in(mouseX, mouseY, leftPos + slot.x, topPos + slot.y, 16, 16)) {
-                    g.renderComponentTooltip(font, List.of(
+                    g.setComponentTooltipForNextFrame(font, List.of(
                             Component.translatable("gui.tarbound.reliquary.locked").withStyle(ChatFormatting.GOLD),
                             Component.translatable("gui.tarbound.reliquary.locked_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
                     return;

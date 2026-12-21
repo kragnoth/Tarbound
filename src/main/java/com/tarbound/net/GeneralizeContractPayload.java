@@ -4,10 +4,10 @@ import com.tarbound.Tarbound;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Client → server: generalize the lectern's written contract to this item tag (a standing contract). */
-public record GeneralizeContractPayload(int containerId, ResourceLocation tag) implements CustomPacketPayload {
+public record GeneralizeContractPayload(int containerId, Identifier tag) implements CustomPacketPayload {
     public static final Type<GeneralizeContractPayload> TYPE = new Type<>(Tarbound.id("generalize_contract"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, GeneralizeContractPayload> STREAM_CODEC =
@@ -15,11 +15,11 @@ public record GeneralizeContractPayload(int containerId, ResourceLocation tag) i
 
     private void write(RegistryFriendlyByteBuf buf) {
         buf.writeVarInt(containerId);
-        buf.writeResourceLocation(tag);
+        buf.writeIdentifier(tag);
     }
 
     private static GeneralizeContractPayload read(RegistryFriendlyByteBuf buf) {
-        return new GeneralizeContractPayload(buf.readVarInt(), buf.readResourceLocation());
+        return new GeneralizeContractPayload(buf.readVarInt(), buf.readIdentifier());
     }
 
     @Override

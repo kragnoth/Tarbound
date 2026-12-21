@@ -1,4 +1,8 @@
 package com.tarbound.block;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 
 import com.mojang.serialization.MapCodec;
 import com.tarbound.registry.ModFluids;
@@ -7,7 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -22,8 +26,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.joml.Vector3f;
 
 /**
@@ -34,7 +36,7 @@ import org.joml.Vector3f;
 public class PitchCaskBlock extends BaseEntityBlock {
     public static final MapCodec<PitchCaskBlock> CODEC = simpleCodec(PitchCaskBlock::new);
     private static final VoxelShape SHAPE = Shapes.or(Block.box(2, 0, 2, 14, 16, 14), Block.box(1, 3, 1, 15, 13, 15));
-    private static final DustParticleOptions TAR_DROP = new DustParticleOptions(new Vector3f(0.06F, 0.05F, 0.05F), 0.6F);
+    private static final DustParticleOptions TAR_DROP = new DustParticleOptions(0x0F0D0D, 0.6F);
 
     public PitchCaskBlock(Properties properties) {
         super(properties);
@@ -58,16 +60,16 @@ public class PitchCaskBlock extends BaseEntityBlock {
 
     /** Buckets and fluid containers fill and empty it; anything else places as normal. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
             BlockHitResult hit) {
-        if (stack.getCapability(Capabilities.FluidHandler.ITEM) == null) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (net.neoforged.neoforge.transfer.access.ItemAccess.forPlayerInteraction(player, hand).getCapability(Capabilities.Fluid.ITEM) == null) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (level.isClientSide) {
-            return ItemInteractionResult.SUCCESS;
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
         }
-        return FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.getDirection())
-                ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return net.neoforged.neoforge.transfer.fluid.FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.getDirection())
+                ? InteractionResult.SUCCESS : InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
@@ -77,12 +79,12 @@ public class PitchCaskBlock extends BaseEntityBlock {
 
     /** 0 when empty, 1 for any fluid at all, up to 15 when full. */
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         if (!(level.getBlockEntity(pos) instanceof PitchCaskBlockEntity be)) {
             return 0;
         }
-        FluidTank t = be.tank();
-        return t.isEmpty() ? 0 : 1 + (int) (14L * t.getFluidAmount() / t.getCapacity());
+        FluidStack f = be.fluid();
+        return f.isEmpty() ? 0 : 1 + (int) (14L * f.getAmount() / PitchCaskBlockEntity.CAPACITY);
     }
 
     @Override
@@ -94,7 +96,7 @@ public class PitchCaskBlock extends BaseEntityBlock {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (random.nextInt(6) != 0 || !(level.getBlockEntity(pos) instanceof PitchCaskBlockEntity be)
-                || !be.tank().getFluid().getFluid().isSame(ModFluids.TAR.get())) {
+                || !be.fluid().getFluid().isSame(ModFluids.TAR.get())) {
             return;
         }
         double a = random.nextDouble() * Math.PI * 2;

@@ -21,7 +21,7 @@ public final class ModEntities {
                     .fireImmune()
                     .sized(0.6F, 1.8F)
                     .clientTrackingRange(8)
-                    .build("weakened_blaze"));
+                    .build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, com.tarbound.Tarbound.id("weakened_blaze"))));
 
     /** Set down from its item, never spawned; as tall as an enderman. */
     public static final DeferredHolder<EntityType<?>, EntityType<com.tarbound.entity.Steward>> STEWARD = ENTITIES.register("steward",
@@ -30,7 +30,7 @@ public final class ModEntities {
                     .sized(0.6F, 2.9F)
                     .eyeHeight(2.55F)
                     .clientTrackingRange(8)
-                    .build("steward"));
+                    .build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, com.tarbound.Tarbound.id("steward"))));
 
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(WEAKENED_BLAZE.get(), WeakenedBlaze.createAttributes().build());

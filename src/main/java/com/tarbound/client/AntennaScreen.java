@@ -5,7 +5,7 @@ import com.tarbound.block.TarAntennaBlockEntity;
 import com.tarbound.net.AntennaSettingsPayload;
 import com.tarbound.network.PoolAccess;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -79,7 +79,7 @@ public class AntennaScreen extends Screen {
     }
 
     private void send() {
-        PacketDistributor.sendToServer(new AntennaSettingsPayload(pos, mode, priority));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new AntennaSettingsPayload(pos, mode, priority));
         refreshButtons();
     }
 
@@ -93,21 +93,21 @@ public class AntennaScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         int left = (width - W) / 2;
         int top = (height - H) / 2;
-        g.drawCenteredString(font, title, width / 2, top + 6, 0xFFCDBB9A);
-        g.drawCenteredString(font, Component.translatable("gui.tarbound.antenna.mode"), width / 2, top + 18, 0xFF8C7D66);
-        g.drawCenteredString(font, Component.translatable("mode.tarbound." + mode.getSerializedName() + ".desc"), width / 2, top + 54,
+        g.centeredText(font, title, width / 2, top + 6, 0xFFCDBB9A);
+        g.centeredText(font, Component.translatable("gui.tarbound.antenna.mode"), width / 2, top + 18, 0xFF8C7D66);
+        g.centeredText(font, Component.translatable("mode.tarbound." + mode.getSerializedName() + ".desc"), width / 2, top + 54,
                 0xFF8C7D66);
-        g.drawCenteredString(font, Component.translatable("gui.tarbound.antenna.priority", (priority > 0 ? "+" : "") + priority),
+        g.centeredText(font, Component.translatable("gui.tarbound.antenna.priority", (priority > 0 ? "+" : "") + priority),
                 width / 2, top + 76, 0xFFF0E4C8);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         int left = (width - W) / 2;
         int top = (height - H) / 2;
         g.fill(left - 1, top - 1, left + W + 1, top + H + 1, 0xFF000000);

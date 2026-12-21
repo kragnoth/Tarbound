@@ -1,5 +1,10 @@
 package com.tarbound.block;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+
 import com.tarbound.contract.ContractData;
 import com.tarbound.network.BoundInventory;
 import com.tarbound.registry.ModBlockEntities;
@@ -15,8 +20,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * What a Bottomless Seep offers its radio: the raw inputs of every contract on the radio's Reliquaries (those no
@@ -77,80 +80,82 @@ public class BottomlessSeepBlockEntity extends BlockEntity {
         fluids = List.copyOf(rawFluids);
     }
 
-    public IItemHandler items() {
-        return new IItemHandler() {
+    /** Pipes and hoppers can pull every item a standing contract needs, without end; nothing goes in. */
+    public ResourceHandler<ItemResource> items() {
+        return new ResourceHandler<ItemResource>() {
             @Override
-            public int getSlots() {
+            public int size() {
                 return Math.max(1, items.size());
             }
 
             @Override
-            public ItemStack getStackInSlot(int slot) {
-                return slot < items.size() ? items.get(slot).copyWithCount(ITEMS) : ItemStack.EMPTY;
+            public ItemResource getResource(int index) {
+                return index < items.size() ? ItemResource.of(items.get(index)) : ItemResource.EMPTY;
             }
 
             @Override
-            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return stack;
+            public long getAmountAsLong(int index) {
+                return index < items.size() ? ITEMS : 0;
             }
 
             @Override
-            public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return slot < items.size() && amount > 0 ? items.get(slot).copyWithCount(amount) : ItemStack.EMPTY;
-            }
-
-            @Override
-            public int getSlotLimit(int slot) {
+            public long getCapacityAsLong(int index, ItemResource resource) {
                 return ITEMS;
             }
 
             @Override
-            public boolean isItemValid(int slot, ItemStack stack) {
-                return false;
-            }
-        };
-    }
-
-    public IFluidHandler fluids() {
-        return new IFluidHandler() {
-            @Override
-            public int getTanks() {
-                return Math.max(1, fluids.size());
-            }
-
-            @Override
-            public FluidStack getFluidInTank(int tank) {
-                return tank < fluids.size() ? fluids.get(tank).copyWithAmount(MB) : FluidStack.EMPTY;
-            }
-
-            @Override
-            public int getTankCapacity(int tank) {
-                return MB;
-            }
-
-            @Override
-            public boolean isFluidValid(int tank, FluidStack stack) {
+            public boolean isValid(int index, ItemResource resource) {
                 return false;
             }
 
             @Override
-            public int fill(FluidStack resource, FluidAction action) {
+            public int insert(int index, ItemResource resource, int amount, TransactionContext tx) {
                 return 0;
             }
 
             @Override
-            public FluidStack drain(FluidStack resource, FluidAction action) {
-                for (FluidStack f : fluids) {
-                    if (FluidStack.isSameFluidSameComponents(f, resource)) {
-                        return resource.copy();
-                    }
-                }
-                return FluidStack.EMPTY;
+            public int extract(int index, ItemResource resource, int amount, TransactionContext tx) {
+                return index < items.size() && resource.matches(items.get(index)) ? Math.max(0, amount) : 0;
+            }
+        };
+    }
+
+    /** The same for the fluids its contracts need. */
+    public ResourceHandler<FluidResource> fluids() {
+        return new ResourceHandler<FluidResource>() {
+            @Override
+            public int size() {
+                return Math.max(1, fluids.size());
             }
 
             @Override
-            public FluidStack drain(int maxDrain, FluidAction action) {
-                return fluids.isEmpty() || maxDrain <= 0 ? FluidStack.EMPTY : fluids.get(0).copyWithAmount(maxDrain);
+            public FluidResource getResource(int index) {
+                return index < fluids.size() ? FluidResource.of(fluids.get(index)) : FluidResource.EMPTY;
+            }
+
+            @Override
+            public long getAmountAsLong(int index) {
+                return index < fluids.size() ? MB : 0;
+            }
+
+            @Override
+            public long getCapacityAsLong(int index, FluidResource resource) {
+                return MB;
+            }
+
+            @Override
+            public boolean isValid(int index, FluidResource resource) {
+                return false;
+            }
+
+            @Override
+            public int insert(int index, FluidResource resource, int amount, TransactionContext tx) {
+                return 0;
+            }
+
+            @Override
+            public int extract(int index, FluidResource resource, int amount, TransactionContext tx) {
+                return index < fluids.size() && resource.matches(fluids.get(index)) ? Math.max(0, amount) : 0;
             }
         };
     }

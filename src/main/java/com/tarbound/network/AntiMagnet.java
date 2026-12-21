@@ -112,10 +112,10 @@ public final class AntiMagnet {
 
     private static void flag(ItemEntity item) {
         CompoundTag data = item.getPersistentData();
-        if (data.getBoolean(OURS)) {
+        if (data.getBooleanOr(OURS, false)) {
             return;
         }
-        if (data.getBoolean(PREVENT)) {
+        if (data.getBooleanOr(PREVENT, false)) {
             return; // already held by someone else's anti-magnet; leave their flags alone
         }
         data.putBoolean(PREVENT, true);
@@ -125,7 +125,7 @@ public final class AntiMagnet {
 
     private static void unflag(ItemEntity item) {
         CompoundTag data = item.getPersistentData();
-        if (data.getBoolean(OURS)) {
+        if (data.getBooleanOr(OURS, false)) {
             data.remove(PREVENT);
             data.remove(ALLOW_MACHINES);
             data.remove(OURS);

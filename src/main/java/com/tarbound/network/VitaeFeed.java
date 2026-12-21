@@ -1,5 +1,8 @@
 package com.tarbound.network;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+
 import com.tarbound.block.ScryingFontBlockEntity;
 import com.tarbound.config.TarboundConfig;
 import java.lang.invoke.MethodHandle;
@@ -11,14 +14,13 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 /**
  * NeoVitae (0.57): a Reliquary feeds Essentia Vitae to the station beneath it, paid in Spirit.
@@ -44,7 +46,7 @@ public final class VitaeFeed {
     public static final int INTERVAL = 20;
 
     private static final String ALTAR = "com.breakinblocks.neovitae.common.blockentity.AraVitaeTile";
-    private static final ResourceLocation VITAE_ID = ResourceLocation.fromNamespaceAndPath("neovitae", "essentia_vitae_source");
+    private static final Identifier VITAE_ID = Identifier.fromNamespaceAndPath("neovitae", "essentia_vitae_source");
     private static final Map<Class<?>, Altar> ALTARS = new ConcurrentHashMap<>();
     private static Fluid vitae;
 
@@ -54,7 +56,7 @@ public final class VitaeFeed {
     @Nullable
     public static Fluid vitae() {
         if (vitae == null) {
-            Fluid f = BuiltInRegistries.FLUID.get(VITAE_ID);
+            Fluid f = BuiltInRegistries.FLUID.getValue(VITAE_ID);
             vitae = f == null ? Fluids.EMPTY : f;
         }
         return vitae == Fluids.EMPTY ? null : vitae;
@@ -94,15 +96,15 @@ public final class VitaeFeed {
         if (!be.getBlockState().is(VITAE_FED)) {
             return;
         }
-        Direction side = Direction.getNearest(reliquary.getX() - machine.getX(), reliquary.getY() - machine.getY(),
+        Direction side = Direction.getApproximateNearest(reliquary.getX() - machine.getX(), reliquary.getY() - machine.getY(),
                 reliquary.getZ() - machine.getZ());
-        IFluidHandler tank = level.getCapability(Capabilities.FluidHandler.BLOCK, machine, side);
+        ResourceHandler<FluidResource> tank = level.getCapability(Capabilities.Fluid.BLOCK, machine, side);
         if (tank == null) {
             return;
         }
         long held = 0;
-        for (int i = 0; i < tank.getTanks(); i++) {
-            FluidStack in = tank.getFluidInTank(i);
+        for (int i = 0; i < com.tarbound.util.Slots.tanks(tank); i++) {
+            FluidStack in = com.tarbound.util.Slots.fluid(tank, i);
             if (in.is(fluid)) {
                 held += in.getAmount();
             }
@@ -111,13 +113,13 @@ public final class VitaeFeed {
         if (want <= 0) {
             return;
         }
-        want = tank.fill(new FluidStack(fluid, want), IFluidHandler.FluidAction.SIMULATE);
+        want = com.tarbound.util.Slots.fill(tank, new FluidStack(fluid, want), true);
         if (want <= 0) {
             return;
         }
         int got = buy(fluid, want, radio, credit, false);
         if (got > 0) {
-            tank.fill(new FluidStack(fluid, got), IFluidHandler.FluidAction.EXECUTE);
+            com.tarbound.util.Slots.fill(tank, new FluidStack(fluid, got), false);
         }
     }
 

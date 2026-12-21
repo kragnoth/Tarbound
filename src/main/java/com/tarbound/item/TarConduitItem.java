@@ -15,7 +15,7 @@ public class TarConduitItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.tarbound.conduit").withStyle(ChatFormatting.DARK_GRAY));
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.tarbound.conduit").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

@@ -54,7 +54,7 @@ public final class MachineFill {
 
     public static void send(ScryingFontMenu menu, TrayPayload.Machine machine, List<List<ItemStack>> inputs,
                             List<net.neoforged.neoforge.fluids.FluidStack> fluids) {
-        PacketDistributor.sendToServer(new MachineFillPayload(menu.containerId, machine.pos(), inputs, fluids));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new MachineFillPayload(menu.containerId, machine.pos(), inputs, fluids));
     }
 
     private MachineFill() {}

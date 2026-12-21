@@ -7,12 +7,8 @@
     "LLL"
   ],
   "key": {
-    "L": {
-      "tag": "minecraft:logs"
-    },
-    "T": {
-      "item": "tarbound:tar_bucket"
-    }
+    "L": "#minecraft:logs",
+    "T": "tarbound:tar_bucket"
   },
   "result": {
     "id": "tarbound:tar_soaked_log",

@@ -1,5 +1,8 @@
 package com.tarbound.contract;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+
 import com.tarbound.network.ItemKey;
 import com.tarbound.network.TarNetwork;
 import com.tarbound.registry.ModTags;
@@ -23,7 +26,6 @@ import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * Stations: blocks with no inventory of their own that a Reliquary works straight from the pool, like the crafting
@@ -72,7 +74,10 @@ public final class StationContracts {
      */
     @Nullable
     public static synchronized RecipeHolder<StonecutterRecipe> cuttingRecipe(Level level, ContractData contract) {
-        RecipeManager rm = level.getRecipeManager();
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) {
+            return null;
+        }
+        RecipeManager rm = server.recipeAccess();
         return CUTS.computeIfAbsent(rm, k -> new java.util.HashMap<>()).computeIfAbsent(contract, c -> Optional.ofNullable(findCut(level, c))).orElse(null);
     }
 
@@ -82,13 +87,18 @@ public final class StationContracts {
             return null;
         }
         ItemStack out = c.primaryOutput();
-        for (RecipeHolder<StonecutterRecipe> h : level.getRecipeManager().getAllRecipesFor(RecipeType.STONECUTTING)) {
-            ItemStack result = h.value().getResultItem(level.registryAccess());
+        for (RecipeHolder<?> any : ((net.minecraft.server.level.ServerLevel) level).recipeAccess().getRecipes()) {
+            if (!(any.value() instanceof StonecutterRecipe cut)) {
+                continue;
+            }
+            @SuppressWarnings("unchecked")
+            RecipeHolder<StonecutterRecipe> h = (RecipeHolder<StonecutterRecipe>) any;
+            ItemStack result = com.tarbound.util.Recipes.result(cut);
             if (!ItemStack.isSameItemSameComponents(result, out) || result.getCount() != out.getCount()) {
                 continue;
             }
             for (ItemStack alt : c.inputs().get(0)) {
-                if (h.value().getIngredients().get(0).test(alt)) {
+                if (h.value().input().test(alt)) {
                     return h;
                 }
             }
@@ -109,7 +119,7 @@ public final class StationContracts {
         long bestCount = 0;
         boolean bestPreferred = false;
         for (Map.Entry<ItemKey, Long> e : stock.entrySet()) {
-            if (e.getValue() <= 0 || !holder.value().getIngredients().get(0).test(e.getKey().proto())) {
+            if (e.getValue() <= 0 || !holder.value().input().test(e.getKey().proto())) {
                 continue;
             }
             boolean preferred = prefer.contains(e.getKey());
@@ -123,7 +133,7 @@ public final class StationContracts {
             return 0;
         }
         ItemStack one = best.proto().copyWithCount(1);
-        ItemStack result = holder.value().assemble(new SingleRecipeInput(one), level.registryAccess());
+        ItemStack result = holder.value().assemble(new SingleRecipeInput(one));
         if (result.isEmpty()) {
             return 0;
         }
@@ -154,9 +164,9 @@ public final class StationContracts {
         }
         if (state.getValue(ComposterBlock.LEVEL) == ComposterBlock.READY) {
             // Take the bone meal the way a hopper below would, so the composter empties itself.
-            IItemHandler out = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.DOWN);
+            ResourceHandler<ItemResource> out = level.getCapability(Capabilities.Item.BLOCK, pos, Direction.DOWN);
             if (out != null && pool.fitCount(new ItemStack(net.minecraft.world.item.Items.BONE_MEAL)) > 0) {
-                ItemStack meal = out.extractItem(0, 1, false);
+                ItemStack meal = com.tarbound.util.Slots.extract(out, 0, 1, false);
                 if (!meal.isEmpty()) {
                     ItemStack rest = pool.insert(meal);
                     if (!rest.isEmpty()) {

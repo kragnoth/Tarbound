@@ -7,18 +7,10 @@
     "PPP"
   ],
   "key": {
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    },
-    "I": {
-      "item": "minecraft:ink_sac"
-    },
-    "B": {
-      "item": "minecraft:bone"
-    },
-    "P": {
-      "item": "tarbound:tar_soaked_planks"
-    }
+    "A": "minecraft:amethyst_shard",
+    "I": "minecraft:ink_sac",
+    "B": "minecraft:bone",
+    "P": "tarbound:tar_soaked_planks"
   },
   "result": {
     "id": "tarbound:spirit_board",

@@ -1,4 +1,8 @@
 package com.tarbound.block;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import com.tarbound.registry.ModBlockEntities;
 import com.tarbound.registry.ModItems;
@@ -11,31 +15,31 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.ItemStackHandler;
 
 /** Holds the lectern's blank and freshly written contract between visits. */
-public class ScribingLecternBlockEntity extends BlockEntity {
-    private final ItemStackHandler pages = newPages(this);
+public class ScribingLecternBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+    private final ItemStacksResourceHandler pages = newPages(this);
 
     public ScribingLecternBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SCRIBING_LECTERN.get(), pos, state);
     }
 
     /** Slot 0 takes blank contracts; slot 1 is filled by writing, or by hand with a contract to generalize. */
-    public static ItemStackHandler newPages(@Nullable BlockEntity owner) {
-        return new ItemStackHandler(2) {
+    public static ItemStacksResourceHandler newPages(@Nullable BlockEntity owner) {
+        return new ItemStacksResourceHandler(2) {
             @Override
-            public int getSlotLimit(int slot) {
+            protected int getCapacity(int slot, ItemResource resource) {
                 return slot == 1 ? 1 : 64;
             }
 
             @Override
-            public boolean isItemValid(int slot, ItemStack stack) {
+            public boolean isValid(int slot, ItemResource resource) {
+                ItemStack stack = resource.toStack(1);
                 return slot == 0 ? stack.is(ModItems.BLANK_CONTRACT.get()) : stack.is(ModItems.SPIRIT_CONTRACT.get());
             }
 
             @Override
-            protected void onContentsChanged(int slot) {
+            protected void onContentsChanged(int slot, ItemStack previousContents) {
                 if (owner != null) {
                     owner.setChanged();
                 }
@@ -43,31 +47,36 @@ public class ScribingLecternBlockEntity extends BlockEntity {
         };
     }
 
-    public ItemStackHandler pages() {
+    public ItemStacksResourceHandler pages() {
         return pages;
     }
 
     public void dropContents(Level level, BlockPos pos) {
-        for (int i = 0; i < pages.getSlots(); i++) {
-            ItemStack s = pages.getStackInSlot(i);
+        for (int i = 0; i < com.tarbound.util.Slots.slots(pages); i++) {
+            ItemStack s = com.tarbound.util.Slots.stack(pages, i);
             if (!s.isEmpty()) {
                 Block.popResource(level, pos, s.copy());
-                pages.setStackInSlot(i, ItemStack.EMPTY);
+                com.tarbound.util.Slots.set(pages, i, ItemStack.EMPTY);
             }
         }
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("pages", pages.serializeNBT(registries));
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        pages.serialize(output.child("pages"));
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("pages")) {
-            pages.deserializeNBT(registries, tag.getCompound("pages"));
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        input.child("pages").ifPresent(pages::deserialize);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            dropContents(level, pos);
         }
     }
 }

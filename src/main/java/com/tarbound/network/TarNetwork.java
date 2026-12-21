@@ -1,5 +1,10 @@
 package com.tarbound.network;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+
 import com.tarbound.block.ReliquaryBlock;
 import com.tarbound.block.ReliquaryBlockEntity;
 import com.tarbound.registry.ModFluids;
@@ -33,8 +38,6 @@ import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * A snapshot of one body of tar around a Scrying Font, and what it binds:
@@ -201,8 +204,8 @@ public final class TarNetwork {
                 if (state.is(ModTags.NEVER_POOLED)) {
                     continue;
                 }
-                if (level.getCapability(Capabilities.ItemHandler.BLOCK, n, state, null, contact) != null
-                        || level.getCapability(Capabilities.ItemHandler.BLOCK, n, state, null, null) != null) {
+                if (level.getCapability(Capabilities.Item.BLOCK, n, state, null, contact) != null
+                        || level.getCapability(Capabilities.Item.BLOCK, n, state, null, null) != null) {
                     offerStorage(candidates, canonicalKey(n, state), new Candidate(n, state, contact, false, PoolAccess.COMMUNE, 0));
                 }
                 if (fluidHandler(level, n, state, null, contact) != null) {
@@ -311,7 +314,7 @@ public final class TarNetwork {
                 continue;
             }
             BlockEntity be = c.state().hasBlockEntity() ? level.getBlockEntity(c.pos()) : null;
-            IFluidHandler h = fluidHandler(level, c.pos(), c.state(), be, c.contact());
+            ResourceHandler<FluidResource> h = fluidHandler(level, c.pos(), c.state(), be, c.contact());
             if (h != null) {
                 PoolAccess access = c.access();
                 if (be instanceof com.tarbound.block.BottomlessSeepBlockEntity) {
@@ -368,12 +371,12 @@ public final class TarNetwork {
 
     /** The block's fluid handler from the side touching the tar or antenna, else side-less; null if it has no tanks. */
     @Nullable
-    private static IFluidHandler fluidHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, @Nullable Direction side) {
-        IFluidHandler h = side == null ? null : level.getCapability(Capabilities.FluidHandler.BLOCK, pos, state, be, side);
+    private static ResourceHandler<FluidResource> fluidHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, @Nullable Direction side) {
+        ResourceHandler<FluidResource> h = side == null ? null : level.getCapability(Capabilities.Fluid.BLOCK, pos, state, be, side);
         if (h == null) {
-            h = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, state, be, null);
+            h = level.getCapability(Capabilities.Fluid.BLOCK, pos, state, be, null);
         }
-        return h != null && h.getTanks() > 0 ? h : null;
+        return h != null && com.tarbound.util.Slots.tanks(h) > 0 ? h : null;
     }
 
     /**
@@ -385,8 +388,8 @@ public final class TarNetwork {
             return tanks;
         }
         List<FluidStore> bySize = new ArrayList<>(tanks);
-        bySize.sort(Comparator.comparingInt((FluidStore t) -> t.handler().getTanks()).reversed());
-        Map<IFluidHandler, FluidStore> kept = new IdentityHashMap<>();
+        bySize.sort(Comparator.comparingInt((FluidStore t) -> com.tarbound.util.Slots.tanks(t.handler())).reversed());
+        Map<ResourceHandler<FluidResource>, FluidStore> kept = new IdentityHashMap<>();
         Set<FluidStack> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<FluidStore> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
         for (FluidStore t : bySize) {
@@ -395,8 +398,8 @@ public final class TarNetwork {
                 continue;
             }
             List<FluidStack> stacks = new ArrayList<>();
-            for (int i = 0; i < t.handler().getTanks(); i++) {
-                FluidStack f = t.handler().getFluidInTank(i);
+            for (int i = 0; i < com.tarbound.util.Slots.tanks(t.handler()); i++) {
+                FluidStack f = com.tarbound.util.Slots.fluid(t.handler(), i);
                 if (!f.isEmpty()) {
                     stacks.add(f);
                 }
@@ -444,14 +447,14 @@ public final class TarNetwork {
             return bound;
         }
         List<BoundInventory> bySize = new ArrayList<>(storage);
-        bySize.sort(Comparator.comparingInt((BoundInventory b) -> b.poolHandler().getSlots()).reversed());
+        bySize.sort(Comparator.comparingInt((BoundInventory b) -> com.tarbound.util.Slots.slots(b.poolHandler())).reversed());
 
-        Map<IItemHandler, BoundInventory> kept = new IdentityHashMap<>();
+        Map<ResourceHandler<ItemResource>, BoundInventory> kept = new IdentityHashMap<>();
         Set<ItemStack> seenStacks = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<BoundInventory> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
         Map<BoundInventory, BoundInventory> replaced = new IdentityHashMap<>();
         for (BoundInventory b : bySize) {
-            IItemHandler h = b.poolHandler();
+            ResourceHandler<ItemResource> h = b.poolHandler();
             BoundInventory first = kept.get(h);
             if (first != null) {
                 // 1. Same handler: one inventory reached twice. Keep one, with the stricter access.
@@ -469,8 +472,8 @@ public final class TarNetwork {
                 continue;
             }
             List<ItemStack> stacks = new ArrayList<>();
-            for (int slot = 0, n = h.getSlots(); slot < n; slot++) {
-                ItemStack s = h.getStackInSlot(slot);
+            for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n; slot++) {
+                ItemStack s = com.tarbound.util.Slots.stack(h, slot);
                 if (!s.isEmpty()) {
                     stacks.add(s);
                 }
@@ -546,7 +549,7 @@ public final class TarNetwork {
      */
     private static void seedTar(Level level, BlockPos centre, int r, LongSet tar, ArrayDeque<BlockPos> queue) {
         int x0 = centre.getX() - r, x1 = centre.getX() + r;
-        int y0 = Math.max(level.getMinBuildHeight(), centre.getY() - r), y1 = Math.min(level.getMaxBuildHeight() - 1, centre.getY() + r);
+        int y0 = Math.max(level.getMinY(), centre.getY() - r), y1 = Math.min(level.getMaxY() - 1, centre.getY() + r);
         int z0 = centre.getZ() - r, z1 = centre.getZ() + r;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int cx = SectionPos.blockToSectionCoord(x0); cx <= SectionPos.blockToSectionCoord(x1); cx++) {
@@ -579,11 +582,11 @@ public final class TarNetwork {
     }
 
     private static boolean hasItems(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be) {
-        if (level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, null) != null) {
+        if (level.getCapability(Capabilities.Item.BLOCK, pos, state, be, null) != null) {
             return true;
         }
         for (Direction d : Direction.values()) {
-            if (level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, d) != null) {
+            if (level.getCapability(Capabilities.Item.BLOCK, pos, state, be, d) != null) {
                 return true;
             }
         }
@@ -725,7 +728,7 @@ public final class TarNetwork {
             net.minecraft.core.component.DataComponentPatch held = p.getComponentsPatch();
             boolean agrees = true;
             for (Map.Entry<net.minecraft.core.component.DataComponentType<?>, java.util.Optional<?>> e : held.entrySet()) {
-                if (!java.util.Objects.equals(sent.get(e.getKey()), e.getValue())) {
+                if (!java.util.Objects.equals(sent.getPatch(e.getKey()), e.getValue())) {
                     agrees = false;
                     break;
                 }
@@ -757,10 +760,10 @@ public final class TarNetwork {
             if (!b.access().canExtract() || !b.alive()) {
                 continue; // tithed away (out of sight), or broken since the scan
             }
-            IItemHandler h = b.poolHandler();
+            ResourceHandler<ItemResource> h = b.poolHandler();
             boolean endless = b.bottomless();
-            for (int slot = 0, n = h.getSlots(); slot < n; slot++) {
-                ItemStack stack = h.getStackInSlot(slot);
+            for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n; slot++) {
+                ItemStack stack = com.tarbound.util.Slots.stack(h, slot);
                 if (!stack.isEmpty()) {
                     // a creative source shows one stack but never runs out: count it as plenty
                     long count = endless ? Math.max(stack.getCount(), com.tarbound.block.BottomlessSeepBlockEntity.ITEMS) : stack.getCount();
@@ -786,15 +789,15 @@ public final class TarNetwork {
             if (!b.access().canExtract() || !b.alive()) {
                 continue;
             }
-            IItemHandler h = b.poolHandler();
-            for (int slot = 0, n = h.getSlots(); slot < n && remaining > 0; slot++) {
-                ItemStack inSlot = h.getStackInSlot(slot);
+            ResourceHandler<ItemResource> h = b.poolHandler();
+            for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n && remaining > 0; slot++) {
+                ItemStack inSlot = com.tarbound.util.Slots.stack(h, slot);
                 if (inSlot.isEmpty() || !ItemStack.isSameItemSameComponents(inSlot, proto)) {
                     continue;
                 }
                 // Some slots give at most a stack per pull (drawers, Create's creative crate): pull again while they give.
                 for (int pulls = 0; remaining > 0 && pulls < 64; pulls++) {
-                    ItemStack got = h.extractItem(slot, remaining, false);
+                    ItemStack got = com.tarbound.util.Slots.extract(h, slot, remaining, false);
                     if (got.isEmpty()) {
                         break;
                     }
@@ -870,12 +873,12 @@ public final class TarNetwork {
                 if (!b.access().canInsert() || !b.alive()) {
                     continue;
                 }
-                IItemHandler h = b.poolHandler();
-                for (int slot = 0, n = h.getSlots(); slot < n && !rest.isEmpty(); slot++) {
-                    ItemStack inSlot = h.getStackInSlot(slot);
+                ResourceHandler<ItemResource> h = b.poolHandler();
+                for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n && !rest.isEmpty(); slot++) {
+                    ItemStack inSlot = com.tarbound.util.Slots.stack(h, slot);
                     boolean target = pass == 0 ? !inSlot.isEmpty() && ItemStack.isSameItemSameComponents(inSlot, rest) : inSlot.isEmpty();
                     if (target) {
-                        rest = h.insertItem(slot, rest, true);
+                        rest = com.tarbound.util.Slots.insert(h, slot, rest, true);
                     }
                 }
             }
@@ -889,7 +892,7 @@ public final class TarNetwork {
      * empty slot; that makes the check a little cautious, never optimistic.
      */
     public boolean canFitAll(List<ItemStack> stacks) {
-        java.util.IdentityHashMap<IItemHandler, java.util.BitSet> used = new java.util.IdentityHashMap<>();
+        java.util.IdentityHashMap<ResourceHandler<ItemResource>, java.util.BitSet> used = new java.util.IdentityHashMap<>();
         for (ItemStack stack : stacks) {
             if (stack.isEmpty()) {
                 continue;
@@ -901,20 +904,20 @@ public final class TarNetwork {
                     if (!b.access().canInsert() || !b.alive()) {
                         continue;
                     }
-                    IItemHandler h = b.poolHandler();
+                    ResourceHandler<ItemResource> h = b.poolHandler();
                     java.util.BitSet taken = used.computeIfAbsent(h, k -> new java.util.BitSet());
-                    for (int slot = 0, n = h.getSlots(); slot < n && !rest.isEmpty(); slot++) {
+                    for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n && !rest.isEmpty(); slot++) {
                         if (taken.get(slot)) {
                             continue;
                         }
-                        ItemStack inSlot = h.getStackInSlot(slot);
+                        ItemStack inSlot = com.tarbound.util.Slots.stack(h, slot);
                         boolean target = pass == 0
                                 ? !inSlot.isEmpty() && ItemStack.isSameItemSameComponents(inSlot, rest)
                                 : inSlot.isEmpty();
                         if (!target) {
                             continue;
                         }
-                        ItemStack after = h.insertItem(slot, rest, true);
+                        ItemStack after = com.tarbound.util.Slots.insert(h, slot, rest, true);
                         if (after.getCount() < rest.getCount()) {
                             taken.set(slot);
                             rest = after;
@@ -986,7 +989,7 @@ public final class TarNetwork {
         if (stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) {
             return 0;
         }
-        Integer v = stack.getItemHolder().getData(com.tarbound.spirit.Spirit.SEEP_YIELDS);
+        Integer v = stack.typeHolder().getData(com.tarbound.spirit.Spirit.SEEP_YIELDS);
         return v == null ? 0 : v;
     }
 
@@ -1052,39 +1055,12 @@ public final class TarNetwork {
      * The pool's energy: the radio's battery plus Essence of the Void in its tanks (1 FE = 1 mB).
      * Energy comes in to the battery first, then the tanks; it goes out of the tanks first, then the battery.
      */
-    public net.neoforged.neoforge.energy.IEnergyStorage energy() {
-        return new net.neoforged.neoforge.energy.IEnergyStorage() {
-            @Override
-            public int receiveEnergy(int toReceive, boolean simulate) {
-                return toReceive <= 0 ? 0 : insertFluid(com.tarbound.registry.ModFluids.essence(toReceive), simulate);
-            }
-
-            @Override
-            public int extractEnergy(int toExtract, boolean simulate) {
-                return drainFluid(com.tarbound.registry.ModFluids.essence(1), toExtract, simulate);
-            }
-
-            @Override
-            public int getEnergyStored() {
-                return (int) Math.min(Integer.MAX_VALUE, fluidAmount(com.tarbound.registry.ModFluids.essence(1)));
-            }
-
-            @Override
-            public int getMaxEnergyStored() {
-                long room = insertFluid(com.tarbound.registry.ModFluids.essence(Integer.MAX_VALUE / 2), true);
-                return (int) Math.min(Integer.MAX_VALUE, getEnergyStored() + room);
-            }
-
-            @Override
-            public boolean canExtract() {
-                return true;
-            }
-
-            @Override
-            public boolean canReceive() {
-                return true;
-            }
-        };
+    public EnergyHandler energy() {
+        return com.tarbound.util.Virtual.energy(
+                () -> (int) Math.min(Integer.MAX_VALUE, fluidAmount(com.tarbound.registry.ModFluids.essence(1))),
+                () -> (int) Math.min(Integer.MAX_VALUE, fluidAmount(com.tarbound.registry.ModFluids.essence(1)) + insertFluid(com.tarbound.registry.ModFluids.essence(Integer.MAX_VALUE / 2), true)),
+                (n, sim) -> n <= 0 ? 0 : insertFluid(com.tarbound.registry.ModFluids.essence(n), sim),
+                (n, sim) -> drainFluid(com.tarbound.registry.ModFluids.essence(1), n, sim));
     }
 
     /** Totals of every fluid the radio can see, in mB (Commune and Scry tanks). A copy the caller may change. */
@@ -1099,8 +1075,8 @@ public final class TarNetwork {
                 if (!t.access().canExtract() || !t.alive()) {
                     continue;
                 }
-                for (int i = 0, n = t.handler().getTanks(); i < n; i++) {
-                    FluidStack f = t.handler().getFluidInTank(i);
+                for (int i = 0, n = com.tarbound.util.Slots.tanks(t.handler()); i < n; i++) {
+                    FluidStack f = com.tarbound.util.Slots.fluid(t.handler(), i);
                     if (!f.isEmpty()) {
                         totals.merge(FluidKey.of(f), (long) f.getAmount(), Long::sum);
                     }
@@ -1140,7 +1116,7 @@ public final class TarNetwork {
         if (stack.isEmpty()) {
             return 0;
         }
-        IFluidHandler.FluidAction action = simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
+        boolean action = simulate ? true : false;
         int left = stack.getAmount();
         long seen = 0;
         if (bank != null && isEssence(stack)) {
@@ -1156,7 +1132,7 @@ public final class TarNetwork {
                 if (!t.access().canInsert() || !t.alive() || holds(t.handler(), stack) != (pass == 0)) {
                     continue;
                 }
-                int in = t.handler().fill(stack.copyWithAmount(left), action);
+                int in = com.tarbound.util.Slots.fill(t.handler(), stack.copyWithAmount(left), action);
                 left -= in;
                 if (t.access().canExtract()) {
                     seen += in;
@@ -1169,9 +1145,9 @@ public final class TarNetwork {
         return stack.getAmount() - left;
     }
 
-    private static boolean holds(IFluidHandler h, FluidStack fluid) {
-        for (int i = 0, n = h.getTanks(); i < n; i++) {
-            if (FluidStack.isSameFluidSameComponents(h.getFluidInTank(i), fluid)) {
+    private static boolean holds(ResourceHandler<FluidResource> h, FluidStack fluid) {
+        for (int i = 0, n = com.tarbound.util.Slots.tanks(h); i < n; i++) {
+            if (FluidStack.isSameFluidSameComponents(com.tarbound.util.Slots.fluid(h, i), fluid)) {
                 return true;
             }
         }
@@ -1218,7 +1194,7 @@ public final class TarNetwork {
         if (fluid.isEmpty() || amount <= 0) {
             return 0;
         }
-        IFluidHandler.FluidAction action = simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
+        boolean action = simulate ? true : false;
         int left = amount;
         for (FluidStore t : tankDrainOrder) {
             if (left <= 0) {
@@ -1228,7 +1204,7 @@ public final class TarNetwork {
                 continue;
             }
             int before = left;
-            left -= t.handler().drain(fluid.copyWithAmount(left), action).getAmount();
+            left -= com.tarbound.util.Slots.drain(t.handler(), fluid.copyWithAmount(left), action).getAmount();
             if (!simulate && com.tarbound.TarboundDebug.on() && bank != null && bank.getLevel() != null) {
                 com.tarbound.TarboundDebug.log(bank.getLevel(), t.pos(), "pool tank drain", "asked " + com.tarbound.TarboundDebug.fluid(fluid.copyWithAmount(before))
                         + ", got " + (before - left) + "mB; tank " + com.tarbound.TarboundDebug.tanks(t.handler(), FluidStack.EMPTY) + " access=" + t.access());
@@ -1242,88 +1218,17 @@ public final class TarNetwork {
     }
 
     /** The pool seen as one tank of {@code fluid}: for filling buckets and containers from it. */
-    public IFluidHandler source(FluidStack fluid) {
+    public ResourceHandler<FluidResource> source(FluidStack fluid) {
         FluidStack proto = fluid.copyWithAmount(1);
-        return new IFluidHandler() {
-            @Override
-            public int getTanks() {
-                return 1;
-            }
-
-            @Override
-            public FluidStack getFluidInTank(int tank) {
-                return proto.copyWithAmount((int) Math.min(Integer.MAX_VALUE, fluidAmount(proto)));
-            }
-
-            @Override
-            public int getTankCapacity(int tank) {
-                return Integer.MAX_VALUE;
-            }
-
-            @Override
-            public boolean isFluidValid(int tank, FluidStack stack) {
-                return FluidStack.isSameFluidSameComponents(stack, proto);
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                return 0;
-            }
-
-            @Override
-            public FluidStack drain(FluidStack resource, FluidAction action) {
-                if (!FluidStack.isSameFluidSameComponents(resource, proto)) {
-                    return FluidStack.EMPTY;
-                }
-                return drain(resource.getAmount(), action);
-            }
-
-            @Override
-            public FluidStack drain(int maxDrain, FluidAction action) {
-                int got = drainFluid(proto, maxDrain, action.simulate());
-                return got <= 0 ? FluidStack.EMPTY : proto.copyWithAmount(got);
-            }
-        };
+        return com.tarbound.util.Virtual.tank(
+                () -> proto.copyWithAmount((int) Math.min(Integer.MAX_VALUE, fluidAmount(proto))), () -> Integer.MAX_VALUE,
+                r -> r.matches(proto), null, (f, n, sim) -> drainFluid(proto, n, sim));
     }
 
     /** The pool seen as one bottomless tank that takes any fluid: for emptying buckets into it. */
-    public IFluidHandler sink() {
-        return new IFluidHandler() {
-            @Override
-            public int getTanks() {
-                return 1;
-            }
-
-            @Override
-            public FluidStack getFluidInTank(int tank) {
-                return FluidStack.EMPTY;
-            }
-
-            @Override
-            public int getTankCapacity(int tank) {
-                return Integer.MAX_VALUE;
-            }
-
-            @Override
-            public boolean isFluidValid(int tank, FluidStack stack) {
-                return true;
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                return insertFluid(resource, action.simulate());
-            }
-
-            @Override
-            public FluidStack drain(FluidStack resource, FluidAction action) {
-                return FluidStack.EMPTY;
-            }
-
-            @Override
-            public FluidStack drain(int maxDrain, FluidAction action) {
-                return FluidStack.EMPTY;
-            }
-        };
+    public ResourceHandler<FluidResource> sink() {
+        return com.tarbound.util.Virtual.tank(() -> FluidStack.EMPTY, () -> Integer.MAX_VALUE,
+                r -> true, (f, n, sim) -> insertFluid(f.copyWithAmount(n), sim), null);
     }
 
     /** A filled container's empty form and the fluid in it (a water bucket: bucket and 1000 mB of water), or null. */
@@ -1355,18 +1260,29 @@ public final class TarNetwork {
 
     @Nullable
     private static Filled computeFilledInfo(ItemStack proto) {
-        FluidStack fluid = net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(proto).orElse(FluidStack.EMPTY);
+        FluidStack fluid = net.neoforged.neoforge.transfer.fluid.FluidUtil.getFirstStackContained(proto);
         if (fluid.isEmpty()) {
             return null;
         }
-        ItemStack empty = proto.getCraftingRemainingItem();
+        net.minecraft.world.item.ItemStackTemplate rem = proto.getCraftingRemainder();
+        ItemStack empty = rem == null ? ItemStack.EMPTY : rem.create();
         if (empty.isEmpty()) {
-            empty = net.neoforged.neoforge.fluids.FluidUtil.getFluidHandler(proto.copyWithCount(1)).map(h -> {
-                h.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
-                return h.getContainer();
-            }).orElse(ItemStack.EMPTY);
+            // Drain a copy in a transaction that never commits and see what is left in the slot.
+            var slot = oneSlot(proto.copyWithCount(1));
+            var h = net.neoforged.neoforge.transfer.access.ItemAccess.forHandlerIndex(slot, 0)
+                    .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+            if (h != null) {
+                try (var tx = com.tarbound.util.Slots.open()) {
+                    h.extract(FluidResource.of(fluid), Integer.MAX_VALUE, tx);
+                    empty = net.neoforged.neoforge.transfer.item.ItemUtil.getStack(slot, 0);
+                }
+            }
         }
         return empty.isEmpty() || ItemStack.isSameItemSameComponents(empty, proto) ? null : new Filled(empty.copyWithCount(1), fluid);
+    }
+
+    private static net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler oneSlot(ItemStack stack) {
+        return new net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler(net.minecraft.core.NonNullList.of(ItemStack.EMPTY, stack));
     }
 
     /**
@@ -1430,30 +1346,40 @@ public final class TarNetwork {
 
     /** Fills one empty container from the pool to make {@code proto}. @return the filled item, or EMPTY (nothing changed) */
     private ItemStack makeFilled(ItemStack proto, Filled info) {
-        if (fluidAmount(info.fluid()) < info.fluid().getAmount()) {
+        int amount = info.fluid().getAmount();
+        if (fluidAmount(info.fluid()) < amount) {
             return ItemStack.EMPTY;
         }
         ItemStack empty = extract(info.empty(), 1);
         if (empty.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        var result = net.neoforged.neoforge.fluids.FluidUtil.tryFillContainer(empty, source(info.fluid()), info.fluid().getAmount(), null, false);
-        if (!result.isSuccess() || !ItemStack.isSameItemSameComponents(result.getResult(), proto)) {
+        var slot = oneSlot(empty.copy());
+        var h = net.neoforged.neoforge.transfer.access.ItemAccess.forHandlerIndex(slot, 0)
+                .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+        ItemStack filled = ItemStack.EMPTY;
+        if (h != null) {
+            try (var tx = com.tarbound.util.Slots.open()) {
+                if (h.insert(FluidResource.of(info.fluid()), amount, tx) == amount) {
+                    filled = net.neoforged.neoforge.transfer.item.ItemUtil.getStack(slot, 0);
+                }
+            }
+        }
+        if (!ItemStack.isSameItemSameComponents(filled, proto) || drainFluid(info.fluid(), amount, false) < amount) {
             insert(empty);
             return ItemStack.EMPTY;
         }
-        result = net.neoforged.neoforge.fluids.FluidUtil.tryFillContainer(empty, source(info.fluid()), info.fluid().getAmount(), null, true);
-        return result.isSuccess() ? result.getResult() : ItemStack.EMPTY;
+        return filled;
     }
 
-    private static ItemStack insertInto(IItemHandler h, ItemStack rest, boolean mergeOnly) {
-        for (int slot = 0, n = h.getSlots(); slot < n && !rest.isEmpty(); slot++) {
-            ItemStack inSlot = h.getStackInSlot(slot);
+    private static ItemStack insertInto(ResourceHandler<ItemResource> h, ItemStack rest, boolean mergeOnly) {
+        for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n && !rest.isEmpty(); slot++) {
+            ItemStack inSlot = com.tarbound.util.Slots.stack(h, slot);
             boolean target = mergeOnly
                     ? !inSlot.isEmpty() && ItemStack.isSameItemSameComponents(inSlot, rest)
                     : inSlot.isEmpty();
             if (target) {
-                rest = h.insertItem(slot, rest, false);
+                rest = com.tarbound.util.Slots.insert(h, slot, rest, false);
             }
         }
         return rest;

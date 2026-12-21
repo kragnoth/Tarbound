@@ -49,7 +49,7 @@ public final class SpiritFire {
      * when it matters.
      */
     public static boolean wantsFire(Level level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace) || furnace.litTime >= TOP_UP_BELOW) {
+        if (!(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace) || furnace.litTimeRemaining >= TOP_UP_BELOW) {
             return false;
         }
         ItemStack input = furnace.getItem(0);
@@ -61,8 +61,8 @@ public final class SpiritFire {
         if (!(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace)) {
             return;
         }
-        furnace.litTime = BURN;
-        furnace.litDuration = BURN;
+        furnace.litTimeRemaining = BURN;
+        furnace.litTotalTime = BURN;
         furnace.setChanged();
         // The furnace only flips its LIT state when its own fuel runs out or catches, so light it here.
         BlockState state = level.getBlockState(pos);
@@ -73,7 +73,7 @@ public final class SpiritFire {
 
     private static boolean cookable(Level level, ItemStack input) {
         SingleRecipeInput in = new SingleRecipeInput(input);
-        var recipes = level.getRecipeManager();
+        var recipes = ((net.minecraft.server.level.ServerLevel) level).recipeAccess();
         return recipes.getRecipeFor(RecipeType.SMELTING, in, level).isPresent()
                 || recipes.getRecipeFor(RecipeType.BLASTING, in, level).isPresent()
                 || recipes.getRecipeFor(RecipeType.SMOKING, in, level).isPresent();

@@ -1,4 +1,13 @@
 package com.tarbound.block;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 
 import com.tarbound.config.TarboundConfig;
 import com.tarbound.network.BoundInventory;
@@ -22,22 +31,17 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 /** A Transient Antenna's tuning and push filter, and the pulling and pushing itself (see {@link TransientAntennaBlock}). */
-public class TransientAntennaBlockEntity extends BlockEntity {
+public class TransientAntennaBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
     @Nullable
     private GlobalPos link;
     @Nullable
@@ -56,14 +60,14 @@ public class TransientAntennaBlockEntity extends BlockEntity {
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             com.tarbound.network.TransientRegistry.add(level, worldPosition);
         }
     }
 
     @Override
     public void setRemoved() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             com.tarbound.network.TransientRegistry.remove(level, worldPosition);
         }
         super.setRemoved();
@@ -71,7 +75,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
 
     @Override
     public void onChunkUnloaded() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             com.tarbound.network.TransientRegistry.remove(level, worldPosition);
         }
     }
@@ -171,9 +175,9 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                 continue;
             }
             BlockState st = level.getBlockState(p.target());
-            IItemHandler h = itemHandler(level, p.target(), st, st.hasBlockEntity() ? level.getBlockEntity(p.target()) : null, p.side());
+            ResourceHandler<ItemResource> h = itemHandler(level, p.target(), st, st.hasBlockEntity() ? level.getBlockEntity(p.target()) : null, p.side());
             if (h != null) {
-                rest = ItemHandlerHelper.insertItem(h, rest, simulate);
+                rest = ItemUtil.insertItemReturnRemaining(h, rest, simulate, null);
             }
         }
         return rest;
@@ -182,19 +186,19 @@ public class TransientAntennaBlockEntity extends BlockEntity {
     /** Hands fluid to pushers whose filter holds this fluid. @return mB they took */
     private static int routeFluid(Level level, List<Pusher> pushers, FluidStack fluid, boolean simulate) {
         int left = fluid.getAmount();
-        IFluidHandler.FluidAction action = simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
+        boolean action = simulate ? true : false;
         for (Pusher p : pushers) {
             if (left <= 0) {
                 break;
             }
-            FluidStack wanted = p.filter().isEmpty() ? FluidStack.EMPTY : FluidUtil.getFluidContained(p.filter()).orElse(FluidStack.EMPTY);
+            FluidStack wanted = p.filter().isEmpty() ? FluidStack.EMPTY : FluidUtil.getFirstStackContained(p.filter());
             if (wanted.isEmpty() || !FluidStack.isSameFluidSameComponents(wanted, fluid)) {
                 continue;
             }
             BlockState st = level.getBlockState(p.target());
-            IFluidHandler h = fluidHandler(level, p.target(), st, st.hasBlockEntity() ? level.getBlockEntity(p.target()) : null, p.side());
+            ResourceHandler<FluidResource> h = fluidHandler(level, p.target(), st, st.hasBlockEntity() ? level.getBlockEntity(p.target()) : null, p.side());
             if (h != null) {
-                left -= h.fill(fluid.copyWithAmount(left), action);
+                left -= com.tarbound.util.Slots.fill(h, fluid.copyWithAmount(left), action);
             }
         }
         return fluid.getAmount() - left;
@@ -207,9 +211,9 @@ public class TransientAntennaBlockEntity extends BlockEntity {
             if (left <= 0) {
                 break;
             }
-            IEnergyStorage e = energyHandler(level, p.target(), p.side());
-            if (e != null && e.canReceive()) {
-                left -= e.receiveEnergy(left, simulate);
+            EnergyHandler e = energyHandler(level, p.target(), p.side());
+            if (e != null && com.tarbound.util.Slots.canReceive(e)) {
+                left -= com.tarbound.util.Slots.receive(e, left, simulate);
             }
         }
         return amount - left;
@@ -222,16 +226,16 @@ public class TransientAntennaBlockEntity extends BlockEntity {
         BlockEntity be = state.hasBlockEntity() ? level.getBlockEntity(target) : null;
         boolean pooled = net.find(target) != null; // storage already in the pool: moving it around would go nowhere
 
-        IItemHandler items = itemHandler(level, target, state, be, side);
+        ResourceHandler<ItemResource> items = itemHandler(level, target, state, be, side);
         if (items != null && !pooled) {
             BoundInventory probe = BoundInventory.probe(level, target, state, side, false, PoolAccess.COMMUNE);
             boolean machine = probe != null && probe.kind() == BoundInventory.Kind.MACHINE;
             int budget = TarboundConfig.SERVER.transientItemsPerOp.get();
-            for (int slot = 0; slot < items.getSlots() && budget > 0; slot++) {
+            for (int slot = 0; slot < com.tarbound.util.Slots.slots(items) && budget > 0; slot++) {
                 if (machine && !BoundInventory.isFinishedOutput(items, slot)) {
                     continue; // only what a machine has finished, never its inputs or fuel
                 }
-                ItemStack offered = items.extractItem(slot, budget, true);
+                ItemStack offered = com.tarbound.util.Slots.extract(items, slot, budget, true);
                 if (offered.isEmpty()) {
                     continue;
                 }
@@ -240,7 +244,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                 if (room <= 0) {
                     continue;
                 }
-                ItemStack taken = items.extractItem(slot, Math.min(room, offered.getCount()), false);
+                ItemStack taken = com.tarbound.util.Slots.extract(items, slot, Math.min(room, offered.getCount()), false);
                 if (taken.isEmpty()) {
                     continue;
                 }
@@ -248,7 +252,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                 ItemStack rest = routeItems(level, pushers, taken, false); // straight to push antennas first
                 rest = rest.isEmpty() ? rest : net.insert(rest);
                 if (!rest.isEmpty()) {
-                    rest = items.insertItem(slot, rest, false);
+                    rest = com.tarbound.util.Slots.insert(items, slot, rest, false);
                 }
                 if (!rest.isEmpty()) {
                     Block.popResource(level, target.relative(side), rest);
@@ -256,18 +260,18 @@ public class TransientAntennaBlockEntity extends BlockEntity {
             }
         }
 
-        IFluidHandler fluids = fluidHandler(level, target, state, be, side);
+        ResourceHandler<FluidResource> fluids = fluidHandler(level, target, state, be, side);
         if (fluids == null || net.tanksAt(target)) {
             com.tarbound.TarboundDebug.log(level, target, "transient pull fluid", fluids == null ? "no fluid handler" : "target is a pool tank, skipped");
         }
         if (fluids != null && !net.tanksAt(target)) {
             int budget = TarboundConfig.SERVER.transientFluidPerOp.get();
-            for (int t = 0; t < fluids.getTanks() && budget > 0; t++) {
-                FluidStack inTank = fluids.getFluidInTank(t);
+            for (int t = 0; t < com.tarbound.util.Slots.tanks(fluids) && budget > 0; t++) {
+                FluidStack inTank = com.tarbound.util.Slots.fluid(fluids, t);
                 if (inTank.isEmpty()) {
                     continue;
                 }
-                FluidStack offered = fluids.drain(inTank.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE);
+                FluidStack offered = com.tarbound.util.Slots.drain(fluids, inTank.copyWithAmount(budget), true);
                 int direct = offered.isEmpty() ? 0 : routeFluid(level, pushers, offered, true);
                 int room = offered.isEmpty() ? 0 : direct + (offered.getAmount() > direct ? net.insertFluid(offered.copyWithAmount(offered.getAmount() - direct), true) : 0);
                 com.tarbound.TarboundDebug.log(level, target, "transient pull fluid tank " + t, "holds " + com.tarbound.TarboundDebug.fluid(inTank)
@@ -275,7 +279,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                 if (room <= 0) {
                     continue;
                 }
-                FluidStack taken = fluids.drain(inTank.copyWithAmount(room), IFluidHandler.FluidAction.EXECUTE);
+                FluidStack taken = com.tarbound.util.Slots.drain(fluids, inTank.copyWithAmount(room), false);
                 if (taken.isEmpty()) {
                     continue;
                 }
@@ -285,23 +289,23 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                     in += net.insertFluid(taken.copyWithAmount(taken.getAmount() - in), false);
                 }
                 if (in < taken.getAmount()) {
-                    fluids.fill(taken.copyWithAmount(taken.getAmount() - in), IFluidHandler.FluidAction.EXECUTE);
+                    com.tarbound.util.Slots.fill(fluids, taken.copyWithAmount(taken.getAmount() - in), false);
                 }
             }
         }
 
-        IEnergyStorage energy = energyHandler(level, target, side);
-        if (energy != null && energy.canExtract()) {
-            IEnergyStorage bank = net.energy();
-            int offered = energy.extractEnergy(TarboundConfig.SERVER.transientFePerOp.get(), true);
+        EnergyHandler energy = energyHandler(level, target, side);
+        if (energy != null && com.tarbound.util.Slots.canExtract(energy)) {
+            EnergyHandler bank = net.energy();
+            int offered = com.tarbound.util.Slots.extract(energy, TarboundConfig.SERVER.transientFePerOp.get(), true);
             int direct = offered <= 0 ? 0 : routeEnergy(level, pushers, offered, true);
-            int room = offered <= 0 ? 0 : direct + bank.receiveEnergy(offered - direct, true);
+            int room = offered <= 0 ? 0 : direct + com.tarbound.util.Slots.receive(bank, offered - direct, true);
             if (room > 0) {
-                int taken = energy.extractEnergy(room, false);
+                int taken = com.tarbound.util.Slots.extract(energy, room, false);
                 int in = routeEnergy(level, pushers, taken, false);
-                in += bank.receiveEnergy(taken - in, false);
+                in += com.tarbound.util.Slots.receive(bank, taken - in, false);
                 if (in < taken) {
-                    energy.receiveEnergy(taken - in, false);
+                    com.tarbound.util.Slots.receive(energy, taken - in, false);
                 }
             }
         }
@@ -327,9 +331,9 @@ public class TransientAntennaBlockEntity extends BlockEntity {
         Direction side = state.getValue(TransientAntennaBlock.FACING);
         BlockState ts = level.getBlockState(target);
         BlockEntity be = ts.hasBlockEntity() ? level.getBlockEntity(target) : null;
-        FluidStack fluid = FluidUtil.getFluidContained(filter).orElse(FluidStack.EMPTY);
+        FluidStack fluid = FluidUtil.getFirstStackContained(filter);
         if (!fluid.isEmpty()) {
-            IFluidHandler fluids = fluidHandler(level, target, ts, be, side);
+            ResourceHandler<FluidResource> fluids = fluidHandler(level, target, ts, be, side);
             if (fluids == null) {
                 return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.no_tank", ts.getBlock().getName());
             }
@@ -339,13 +343,13 @@ public class TransientAntennaBlockEntity extends BlockEntity {
             if (pool.fluidAmount(fluid) <= 0) {
                 return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.no_fluid", fluid.getHoverName());
             }
-            if (fluids.fill(fluid.copyWithAmount(TarboundConfig.SERVER.transientFluidPerOp.get()), IFluidHandler.FluidAction.SIMULATE) <= 0) {
+            if (com.tarbound.util.Slots.fill(fluids, fluid.copyWithAmount(TarboundConfig.SERVER.transientFluidPerOp.get()), true) <= 0) {
                 return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.refuses", ts.getBlock().getName(),
                         fluid.getHoverName());
             }
             return null;
         }
-        IItemHandler items = itemHandler(level, target, ts, be, side);
+        ResourceHandler<ItemResource> items = itemHandler(level, target, ts, be, side);
         if (items == null) {
             return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.no_slots", ts.getBlock().getName());
         }
@@ -355,7 +359,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
         if (pool.countContents().getOrDefault(com.tarbound.network.ItemKey.of(filter), 0L) <= 0) {
             return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.no_items", filter.getHoverName());
         }
-        if (ItemHandlerHelper.insertItem(items, filter.copyWithCount(1), true).getCount() > 0) {
+        if (ItemUtil.insertItemReturnRemaining(items, filter.copyWithCount(1), true, null).getCount() > 0) {
             return net.minecraft.network.chat.Component.translatable("message.tarbound.transient.why.refuses", ts.getBlock().getName(),
                     filter.getHoverName());
         }
@@ -366,36 +370,36 @@ public class TransientAntennaBlockEntity extends BlockEntity {
         BlockState state = level.getBlockState(target);
         BlockEntity be = state.hasBlockEntity() ? level.getBlockEntity(target) : null;
         if (!filter.isEmpty()) {
-            FluidStack fluid = FluidUtil.getFluidContained(filter).orElse(FluidStack.EMPTY);
+            FluidStack fluid = FluidUtil.getFirstStackContained(filter);
             if (!fluid.isEmpty()) {
                 pushFluid(level, target, state, be, side, net, fluid);
             } else {
                 pushItems(level, target, state, be, side, net);
             }
         }
-        IEnergyStorage energy = energyHandler(level, target, side);
-        if (energy != null && energy.canReceive()) {
-            IEnergyStorage bank = net.energy();
-            int wanted = energy.receiveEnergy(TarboundConfig.SERVER.transientFePerOp.get(), true);
-            int got = wanted <= 0 ? 0 : bank.extractEnergy(wanted, false);
+        EnergyHandler energy = energyHandler(level, target, side);
+        if (energy != null && com.tarbound.util.Slots.canReceive(energy)) {
+            EnergyHandler bank = net.energy();
+            int wanted = com.tarbound.util.Slots.receive(energy, TarboundConfig.SERVER.transientFePerOp.get(), true);
+            int got = wanted <= 0 ? 0 : com.tarbound.util.Slots.extract(bank, wanted, false);
             if (got > 0) {
-                int in = energy.receiveEnergy(got, false);
+                int in = com.tarbound.util.Slots.receive(energy, got, false);
                 if (in < got) {
-                    bank.receiveEnergy(got - in, false);
+                    com.tarbound.util.Slots.receive(bank, got - in, false);
                 }
             }
         }
     }
 
     private void pushItems(Level level, BlockPos target, BlockState state, @Nullable BlockEntity be, Direction side, TarNetwork net) {
-        IItemHandler items = itemHandler(level, target, state, be, side);
+        ResourceHandler<ItemResource> items = itemHandler(level, target, state, be, side);
         if (items == null || net.find(target) != null) {
             com.tarbound.TarboundDebug.log(level, target, "transient push items", items == null
                     ? "target " + com.tarbound.TarboundDebug.block(level, target) + " has no item handler" : "target is pool storage, skipped");
             return;
         }
         int want = Math.min(TarboundConfig.SERVER.transientItemsPerOp.get(), filter.getMaxStackSize());
-        ItemStack rest = ItemHandlerHelper.insertItem(items, filter.copyWithCount(want), true);
+        ItemStack rest = ItemUtil.insertItemReturnRemaining(items, filter.copyWithCount(want), true, null);
         int fits = want - rest.getCount();
         if (fits <= 0) {
             return;
@@ -404,7 +408,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
         if (got.isEmpty()) {
             return;
         }
-        ItemStack left = ItemHandlerHelper.insertItem(items, got, false);
+        ItemStack left = ItemUtil.insertItemReturnRemaining(items, got, false, null);
         if (!left.isEmpty()) {
             left = net.insert(left);
             if (!left.isEmpty()) {
@@ -415,14 +419,14 @@ public class TransientAntennaBlockEntity extends BlockEntity {
 
     private static void pushFluid(Level level, BlockPos target, BlockState state, @Nullable BlockEntity be, Direction side, TarNetwork net,
             FluidStack fluid) {
-        IFluidHandler fluids = fluidHandler(level, target, state, be, side);
+        ResourceHandler<FluidResource> fluids = fluidHandler(level, target, state, be, side);
         if (fluids == null || net.tanksAt(target)) {
             com.tarbound.TarboundDebug.log(level, target, "transient push fluid", fluids == null
                     ? "target " + com.tarbound.TarboundDebug.block(level, target) + " has no fluid handler on side " + side + " (or null side)"
                     : "target is a pool tank, skipped");
             return;
         }
-        int want = fluids.fill(fluid.copyWithAmount(TarboundConfig.SERVER.transientFluidPerOp.get()), IFluidHandler.FluidAction.SIMULATE);
+        int want = com.tarbound.util.Slots.fill(fluids, fluid.copyWithAmount(TarboundConfig.SERVER.transientFluidPerOp.get()), true);
         int got = want <= 0 ? 0 : net.drainFluid(fluid, want, false);
         if (com.tarbound.TarboundDebug.on()) {
             com.tarbound.TarboundDebug.log(level, target, "transient push fluid", "filter " + com.tarbound.TarboundDebug.fluid(fluid)
@@ -430,7 +434,7 @@ public class TransientAntennaBlockEntity extends BlockEntity {
                     + com.tarbound.TarboundDebug.tanks(fluids, FluidStack.EMPTY));
         }
         if (got > 0) {
-            int in = fluids.fill(fluid.copyWithAmount(got), IFluidHandler.FluidAction.EXECUTE);
+            int in = com.tarbound.util.Slots.fill(fluids, fluid.copyWithAmount(got), false);
             if (in < got) {
                 net.insertFluid(fluid.copyWithAmount(got - in), false);
             }
@@ -440,30 +444,30 @@ public class TransientAntennaBlockEntity extends BlockEntity {
     // ------------------------------------------------------------------------------------------ capabilities
 
     @Nullable
-    private static IItemHandler itemHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, Direction side) {
-        IItemHandler h = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, side);
-        return h != null ? h : level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, null);
+    private static ResourceHandler<ItemResource> itemHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, Direction side) {
+        ResourceHandler<ItemResource> h = level.getCapability(Capabilities.Item.BLOCK, pos, state, be, side);
+        return h != null ? h : level.getCapability(Capabilities.Item.BLOCK, pos, state, be, null);
     }
 
     @Nullable
-    private static IFluidHandler fluidHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, Direction side) {
-        IFluidHandler h = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, state, be, side);
-        return h != null ? h : level.getCapability(Capabilities.FluidHandler.BLOCK, pos, state, be, null);
+    private static ResourceHandler<FluidResource> fluidHandler(Level level, BlockPos pos, BlockState state, @Nullable BlockEntity be, Direction side) {
+        ResourceHandler<FluidResource> h = level.getCapability(Capabilities.Fluid.BLOCK, pos, state, be, side);
+        return h != null ? h : level.getCapability(Capabilities.Fluid.BLOCK, pos, state, be, null);
     }
 
     @Nullable
-    private static IEnergyStorage energyHandler(Level level, BlockPos pos, Direction side) {
+    private static EnergyHandler energyHandler(Level level, BlockPos pos, Direction side) {
         if (level.getBlockEntity(pos) instanceof ScryingFontBlockEntity) {
             return null; // the radio's own battery: nothing to move
         }
-        IEnergyStorage h = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
-        return h != null ? h : level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
+        EnergyHandler h = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+        return h != null ? h : level.getCapability(Capabilities.Energy.BLOCK, pos, null);
     }
 
     // ------------------------------------------------------------------------------------------ item <-> block
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter input) {
         super.applyImplicitComponents(input);
         GlobalPos fromItem = input.get(ModDataComponents.RADIO_LINK.get());
         if (fromItem != null) {
@@ -484,50 +488,33 @@ public class TransientAntennaBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        tag.remove("link");
-        tag.remove("link_id");
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("link");
+        output.discard("link_id");
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (link != null) {
-            CompoundTag l = new CompoundTag();
-            l.putString("dimension", link.dimension().location().toString());
-            l.putLong("pos", link.pos().asLong());
-            tag.put("link", l);
-            if (linkId != null) {
-                tag.putUUID("link_id", linkId);
-            }
-        }
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.storeNullable("link", GlobalPos.CODEC, link);
+        output.storeNullable("link_id", net.minecraft.core.UUIDUtil.CODEC, link == null ? null : linkId);
         if (!filter.isEmpty()) {
-            tag.put("filter", filter.save(registries));
+            output.store("filter", ItemStack.CODEC, filter);
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        link = null;
-        linkId = tag.hasUUID("link_id") ? tag.getUUID("link_id") : null;
-        if (tag.contains("link", Tag.TAG_COMPOUND)) {
-            CompoundTag l = tag.getCompound("link");
-            ResourceLocation dim = ResourceLocation.tryParse(l.getString("dimension"));
-            if (dim != null) {
-                link = GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dim), BlockPos.of(l.getLong("pos")));
-            }
-        }
-        filter = tag.contains("filter", Tag.TAG_COMPOUND)
-                ? ItemStack.parse(registries, tag.getCompound("filter")).orElse(ItemStack.EMPTY)
-                : ItemStack.EMPTY;
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        link = input.read("link", GlobalPos.CODEC).orElse(null);
+        linkId = input.read("link_id", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+        filter = input.read("filter", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        saveAdditional(tag, registries);
-        return tag;
+    public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     @Override

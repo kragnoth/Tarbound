@@ -20,10 +20,10 @@ public final class TarboundAdvancements {
 
     /** Grants {@code tarbound:<path>} to {@code player} (server side; does nothing for others or if it's missing). */
     public static void award(Player player, String path) {
-        if (!(player instanceof ServerPlayer sp) || sp.server == null) {
+        if (!(player instanceof ServerPlayer sp) || sp.level().getServer() == null) {
             return;
         }
-        AdvancementHolder adv = sp.server.getAdvancements().get(Tarbound.id(path));
+        AdvancementHolder adv = sp.level().getServer().getAdvancements().get(Tarbound.id(path));
         if (adv != null) {
             sp.getAdvancements().award(adv, "done");
         }

@@ -136,10 +136,10 @@ public class ContractDraft {
         remember();
         clear();
         processing = false;
-        List<Ingredient> ingredients = recipe.getIngredients();
+        List<java.util.Optional<Ingredient>> ingredients = com.tarbound.util.Recipes.grid(recipe);
         int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
         for (int i = 0; i < ingredients.size() && i < GRID; i++) {
-            ItemStack[] items = ingredients.get(i).getItems();
+            ItemStack[] items = ingredients.get(i).map(ing -> ing.items().map(ItemStack::new).toArray(ItemStack[]::new)).orElse(new ItemStack[0]);
             int slot = recipe instanceof ShapedRecipe ? (i / width) * 3 + i % width : i;
             if (items.length > 0 && slot < GRID) {
                 grid[slot] = items[0].copyWithCount(1);

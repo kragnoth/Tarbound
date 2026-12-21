@@ -7,15 +7,9 @@
     "BBB"
   ],
   "key": {
-    "C": {
-      "tag": "minecraft:candles"
-    },
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    },
-    "B": {
-      "item": "minecraft:bone_block"
-    }
+    "C": "#minecraft:candles",
+    "A": "minecraft:amethyst_shard",
+    "B": "minecraft:bone_block"
   },
   "result": {
     "id": "tarbound:ossuary",

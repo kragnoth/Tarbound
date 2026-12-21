@@ -36,27 +36,27 @@ public class SpiritContractItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
         StandingOrder order = stack.get(ModDataComponents.STANDING.get());
         if (order != null) {
-            lines.add(Component.translatable("item.tarbound.spirit_contract.standing_takes", order.count(), StandingOrder.tagName(order.tag()))
+            lines.accept(Component.translatable("item.tarbound.spirit_contract.standing_takes", order.count(), StandingOrder.tagName(order.tag()))
                     .withStyle(ChatFormatting.DARK_AQUA));
-            lines.add(Component.literal("#" + order.tag().location()).withStyle(ChatFormatting.DARK_GRAY));
-            lines.add(Component.translatable("item.tarbound.spirit_contract.standing_hint").withStyle(ChatFormatting.DARK_GRAY));
+            lines.accept(Component.literal("#" + order.tag().location()).withStyle(ChatFormatting.DARK_GRAY));
+            lines.accept(Component.translatable("item.tarbound.spirit_contract.standing_hint").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
         ContractData data = stack.get(ModDataComponents.CONTRACT.get());
         if (data == null || !data.isValid()) {
-            lines.add(Component.translatable("item.tarbound.spirit_contract.blank").withStyle(ChatFormatting.DARK_GRAY));
+            lines.accept(Component.translatable("item.tarbound.spirit_contract.blank").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
         if (stack.has(ModDataComponents.CRAFTING_RECIPE.get())) {
-            lines.add(Component.translatable("item.tarbound.spirit_contract.crafting").withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.translatable("item.tarbound.spirit_contract.crafting").withStyle(ChatFormatting.GOLD));
             if (stack.getOrDefault(ModDataComponents.EXACT_ITEMS.get(), false)) {
-                lines.add(Component.translatable("item.tarbound.spirit_contract.exact").withStyle(ChatFormatting.GOLD));
+                lines.accept(Component.translatable("item.tarbound.spirit_contract.exact").withStyle(ChatFormatting.GOLD));
             }
         }
-        lines.add(Component.translatable("item.tarbound.spirit_contract.takes").withStyle(ChatFormatting.GRAY));
+        lines.accept(Component.translatable("item.tarbound.spirit_contract.takes").withStyle(ChatFormatting.GRAY));
         for (int i = 0; i < data.inputs().size(); i++) {
             List<ItemStack> alts = data.inputs().get(i);
             ItemStack first = alts.get(0);
@@ -67,30 +67,30 @@ public class SpiritContractItem extends Item {
                     ? Component.translatable("item.tarbound.spirit_contract.any_of", first.getHoverName(), alts.size() - 1)
                     : first.getHoverName();
             if (ContractData.staysInMachine(alts)) {
-                lines.add(Component.literal("  ").append(name).append(Component.translatable("item.tarbound.spirit_contract.stays"))
+                lines.accept(Component.literal("  ").append(name).append(Component.translatable("item.tarbound.spirit_contract.stays"))
                         .withStyle(ChatFormatting.DARK_AQUA));
                 continue;
             }
             if (data.returnedInput(i)) {
-                lines.add(Component.literal("  " + first.getCount() + "× ").append(name).append(Component.translatable("item.tarbound.spirit_contract.returned"))
+                lines.accept(Component.literal("  " + first.getCount() + "× ").append(name).append(Component.translatable("item.tarbound.spirit_contract.returned"))
                         .withStyle(ChatFormatting.DARK_AQUA));
                 continue;
             }
-            lines.add(Component.literal("  " + first.getCount() + "× ").append(name).withStyle(ChatFormatting.DARK_AQUA));
+            lines.accept(Component.literal("  " + first.getCount() + "× ").append(name).withStyle(ChatFormatting.DARK_AQUA));
         }
         for (net.neoforged.neoforge.fluids.FluidStack f : data.fluidInputs()) {
-            lines.add(Component.literal("  " + f.getAmount() + " mB ").append(f.getHoverName()).withStyle(ChatFormatting.DARK_AQUA));
+            lines.accept(Component.literal("  " + f.getAmount() + " mB ").append(f.getHoverName()).withStyle(ChatFormatting.DARK_AQUA));
         }
-        lines.add(Component.translatable("item.tarbound.spirit_contract.gives").withStyle(ChatFormatting.GRAY));
+        lines.accept(Component.translatable("item.tarbound.spirit_contract.gives").withStyle(ChatFormatting.GRAY));
         for (ItemStack out : data.outputs()) {
-            lines.add(Component.literal("  " + out.getCount() + "× ").append(out.getHoverName()).withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.literal("  " + out.getCount() + "× ").append(out.getHoverName()).withStyle(ChatFormatting.GOLD));
         }
         for (net.neoforged.neoforge.fluids.FluidStack f : data.fluidOutputs()) {
-            lines.add(Component.literal("  " + f.getAmount() + " mB ").append(f.getHoverName()).withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.literal("  " + f.getAmount() + " mB ").append(f.getHoverName()).withStyle(ChatFormatting.GOLD));
         }
         if (data.tracksFluid()) {
-            lines.add(Component.translatable("item.tarbound.spirit_contract.fluid_only").withStyle(ChatFormatting.DARK_GRAY));
+            lines.accept(Component.translatable("item.tarbound.spirit_contract.fluid_only").withStyle(ChatFormatting.DARK_GRAY));
         }
-        lines.add(Component.translatable("item.tarbound.spirit_contract.hint").withStyle(ChatFormatting.DARK_GRAY));
+        lines.accept(Component.translatable("item.tarbound.spirit_contract.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

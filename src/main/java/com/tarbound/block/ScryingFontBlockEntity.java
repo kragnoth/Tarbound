@@ -1,4 +1,11 @@
 package com.tarbound.block;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 
 import com.tarbound.network.NetworkChanges;
 
@@ -35,9 +42,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /**
@@ -51,7 +56,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
  * </ul>
  * Both run whether or not anyone has the radio open; jobs are saved with the block.
  */
-public class ScryingFontBlockEntity extends BlockEntity {
+public class ScryingFontBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
     private static int idleInterval() {
         return TarboundConfig.SERVER.idleInterval.get();
     }
@@ -202,38 +207,9 @@ public class ScryingFontBlockEntity extends BlockEntity {
     }
 
     /** The battery alone, for cables connected straight to the radio. */
-    public net.neoforged.neoforge.energy.IEnergyStorage battery() {
-        return new net.neoforged.neoforge.energy.IEnergyStorage() {
-            @Override
-            public int receiveEnergy(int toReceive, boolean simulate) {
-                return receiveBattery(toReceive, simulate);
-            }
-
-            @Override
-            public int extractEnergy(int toExtract, boolean simulate) {
-                return extractBattery(toExtract, simulate);
-            }
-
-            @Override
-            public int getEnergyStored() {
-                return energy();
-            }
-
-            @Override
-            public int getMaxEnergyStored() {
-                return batteryCapacity();
-            }
-
-            @Override
-            public boolean canExtract() {
-                return true;
-            }
-
-            @Override
-            public boolean canReceive() {
-                return true;
-            }
-        };
+    public EnergyHandler battery() {
+        return com.tarbound.util.Virtual.energy(this::energy, ScryingFontBlockEntity::batteryCapacity,
+                this::receiveBattery, this::extractBattery);
     }
 
     /** Tops the battery up from Essence of the Void in the pool's tanks (spare energy). */
@@ -252,7 +228,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
 
     /** Out of Spirit while costs are on (client side: as last synced). */
     public boolean hungry() {
-        return level != null && level.isClientSide ? hungry : com.tarbound.spirit.Spirit.costs() && spirit <= 0;
+        return level != null && level.isClientSide() ? hungry : com.tarbound.spirit.Spirit.costs() && spirit <= 0;
     }
 
     /** Whether {@code cost} Spirit is there to spend (always, with costs off). */
@@ -305,7 +281,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
 
     private void spiritChanged() {
         setChanged();
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
         int signal = comparatorSignal();
@@ -378,7 +354,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
     }
 
     private void register() {
-        if (level != null && !level.isClientSide && !RadioRegistry.add(level, radioId(), worldPosition)) {
+        if (level != null && !level.isClientSide() && !RadioRegistry.add(level, radioId(), worldPosition)) {
             // Another loaded radio already has this id (a copied block): this one becomes a new radio.
             radioId = java.util.UUID.randomUUID();
             setChanged();
@@ -387,7 +363,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
     }
 
     private void unregister() {
-        if (level != null && !level.isClientSide && radioId != null) {
+        if (level != null && !level.isClientSide() && radioId != null) {
             RadioRegistry.remove(level, radioId, worldPosition);
         }
     }
@@ -412,7 +388,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
     // --- item <-> block: the id travels with the radio
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter input) {
         super.applyImplicitComponents(input);
         Integer storedSpirit = input.get(com.tarbound.registry.ModDataComponents.SPIRIT.get());
         if (storedSpirit != null) {
@@ -443,18 +419,19 @@ public class ScryingFontBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        tag.remove("radio_id");
-        tag.remove("spirit");
-        tag.remove("energy");
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("radio_id");
+        output.discard("spirit");
+        output.discard("energy");
     }
 
     /** Clients only learn whether the radio is out of Spirit (for its look); the rest syncs via the screen. */
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        tag.putBoolean("hungry", hungry());
-        return tag;
+    public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        output.putBoolean("hungry", hungry());
+        return output.buildResult();
     }
 
     @Override
@@ -471,7 +448,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
      * scan a few seconds old, never items.
      */
     public TarNetwork network() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return TarNetwork.EMPTY;
         }
         long now = level.getGameTime();
@@ -721,7 +698,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
             return false;
         }
         return o.vesselEntity() == null || (level instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(o.shadePos())));
+                && sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(o.shadePos())));
     }
 
     @javax.annotation.Nullable
@@ -791,7 +768,9 @@ public class ScryingFontBlockEntity extends BlockEntity {
             return;
         }
         player.sendSystemMessage(message.copy().withStyle(ChatFormatting.DARK_AQUA));
-        player.playNotifySound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.2F);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME),
+                net.minecraft.sounds.SoundSource.BLOCKS, player.getX(), player.getY(), player.getZ(), 0.8F, 1.2F, player.getRandom().nextLong()));
     }
 
     /** What an order job borrowed from its Shade for one pass: per item/fluid, the pool's count before, and how much went in. */
@@ -1072,8 +1051,8 @@ public class ScryingFontBlockEntity extends BlockEntity {
             loadedInto.keySet().removeIf(p -> level.isLoaded(p) && net.machines().stream().noneMatch(m -> m.pos().equals(p)));
         }
         for (BoundInventory machine : net.machines()) {
-            if (!machine.alive() || com.tarbound.compat.create.CrafterGrid.isCrafter(machine.state())) {
-                continue; // a crafter grid hands its result out of its last crafter; nothing to drain here
+            if (!machine.alive()) {
+                continue;
             }
             drainFluidOutputs(net, machine);
             long print = slotPrint(machine);
@@ -1145,8 +1124,8 @@ public class ScryingFontBlockEntity extends BlockEntity {
      * what's on offer and what the pool has room for, both simulated; take that for real; insert exactly what was
      * taken. Whatever then doesn't fit (the pool filled in between) goes back into the slot, or drops at the machine.
      */
-    private int drainSlot(TarNetwork net, BoundInventory machine, IItemHandler h, int slot, java.util.Set<ItemKey> noRoom, int max) {
-        ItemStack offered = h.extractItem(slot, Math.min(64, max), true);
+    private int drainSlot(TarNetwork net, BoundInventory machine, ResourceHandler<ItemResource> h, int slot, java.util.Set<ItemKey> noRoom, int max) {
+        ItemStack offered = com.tarbound.util.Slots.extract(h, slot, Math.min(64, max), true);
         if (offered.isEmpty()) {
             return 0;
         }
@@ -1156,14 +1135,14 @@ public class ScryingFontBlockEntity extends BlockEntity {
             noRoom.add(key);
             return 0;
         }
-        ItemStack taken = h.extractItem(slot, room, false);
+        ItemStack taken = com.tarbound.util.Slots.extract(h, slot, room, false);
         if (taken.isEmpty()) {
             return 0;
         }
         ItemStack rest = net.insert(taken);
         int moved = taken.getCount() - rest.getCount();
         if (!rest.isEmpty()) {
-            rest = h.insertItem(slot, rest, false);
+            rest = com.tarbound.util.Slots.insert(h, slot, rest, false);
         }
         if (!rest.isEmpty()) {
             Block.popResource(level, machine.pos().above(), rest);
@@ -1303,13 +1282,13 @@ public class ScryingFontBlockEntity extends BlockEntity {
         if (outs.isEmpty()) {
             return;
         }
-        IFluidHandler tanks = com.tarbound.network.MachineAccess.fluids(level, machine.pos());
+        ResourceHandler<FluidResource> tanks = com.tarbound.network.MachineAccess.fluids(level, machine.pos());
         if (tanks == null) {
             return;
         }
         for (com.tarbound.network.FluidKey key : outs) {
             // As with items: see what's there and what fits, both simulated; then move exactly that.
-            FluidStack offered = tanks.drain(key.proto().copyWithAmount(Integer.MAX_VALUE), IFluidHandler.FluidAction.SIMULATE);
+            FluidStack offered = com.tarbound.util.Slots.drain(tanks, key.proto().copyWithAmount(Integer.MAX_VALUE), true);
             if (offered.isEmpty()) {
                 continue;
             }
@@ -1317,13 +1296,13 @@ public class ScryingFontBlockEntity extends BlockEntity {
             if (room <= 0) {
                 continue;
             }
-            FluidStack taken = tanks.drain(key.proto().copyWithAmount(room), IFluidHandler.FluidAction.EXECUTE);
+            FluidStack taken = com.tarbound.util.Slots.drain(tanks, key.proto().copyWithAmount(room), false);
             if (taken.isEmpty()) {
                 continue;
             }
             int in = net.insertFluid(taken, false);
             if (in < taken.getAmount()) {
-                tanks.fill(taken.copyWithAmount(taken.getAmount() - in), IFluidHandler.FluidAction.EXECUTE); // back where it came from
+                com.tarbound.util.Slots.fill(tanks, taken.copyWithAmount(taken.getAmount() - in), false); // back where it came from
             }
         }
     }
@@ -1710,9 +1689,7 @@ public class ScryingFontBlockEntity extends BlockEntity {
                     if (loadingShade != null) {
                         source = shadeFirst(loadingShade, net, source);
                     }
-                    Component refused = com.tarbound.compat.create.CrafterGrid.isCrafter(m.state())
-                            ? com.tarbound.compat.create.CrafterGrid.load(level, m.pos(), job.contract(), source) // a Create crafter grid
-                            : MachineLoader.load(level, m, inputs, job.contract().fluidInputs(), recordLoads(m.pos(), source));
+                    Component refused = MachineLoader.load(level, m, inputs, job.contract().fluidInputs(), recordLoads(m.pos(), source));
                     done = refused == null;
                     if (refused != null) {
                         lastRefusal = refused;
@@ -1839,88 +1816,82 @@ public class ScryingFontBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        ListTag list = new ListTag();
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        var jobList = output.childrenList("jobs");
         for (ContractJob job : jobs) {
-            list.add(job.save(registries));
+            job.save(jobList.addChild());
         }
-        tag.put("jobs", list);
-        tag.putInt("nextJob", nextJobId);
-        ListTag orderList = new ListTag();
+        output.putInt("nextJob", nextJobId);
+        var orderList = output.childrenList("orders");
         for (com.tarbound.contract.CraftOrder o : orders) {
-            orderList.add(o.save(registries));
+            o.save(orderList.addChild());
         }
-        tag.put("orders", orderList);
-        tag.putInt("next_order", nextOrderId);
-        tag.putUUID("radio_id", radioId());
-        tag.putInt("spirit", spirit);
-        tag.putInt("energy", energy);
-        tag.putBoolean("burn_from_pool", burnFromPool);
-        ListTag loaded = new ListTag();
+        output.putInt("next_order", nextOrderId);
+        output.store("radio_id", net.minecraft.core.UUIDUtil.CODEC, radioId());
+        output.putInt("spirit", spirit);
+        output.putInt("energy", energy);
+        output.putBoolean("burn_from_pool", burnFromPool);
+        var loaded = output.childrenList("loaded");
         for (Map.Entry<BlockPos, Map<ItemKey, Integer>> e : loadedInto.entrySet()) {
-            ListTag items = new ListTag();
+            if (e.getValue().values().stream().noneMatch(n -> n > 0)) {
+                continue;
+            }
+            ValueOutput machine = loaded.addChild();
+            machine.putLong("pos", e.getKey().asLong());
+            var items = machine.childrenList("items");
             for (Map.Entry<ItemKey, Integer> i : e.getValue().entrySet()) {
                 if (i.getValue() > 0) {
-                    CompoundTag item = new CompoundTag();
-                    item.put("item", i.getKey().proto().copyWithCount(1).save(registries));
+                    ValueOutput item = items.addChild();
+                    item.store("item", ItemStack.CODEC, i.getKey().proto().copyWithCount(1));
                     item.putInt("count", i.getValue());
-                    items.add(item);
                 }
             }
-            if (!items.isEmpty()) {
-                CompoundTag machine = new CompoundTag();
-                machine.putLong("pos", e.getKey().asLong());
-                machine.put("items", items);
-                loaded.add(machine);
-            }
         }
-        tag.put("loaded", loaded);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        if (input.getInt("nextJob").isEmpty()) {
+            hungry = input.getBooleanOr("hungry", false); // a client update
+            return;
+        }
         jobs.clear();
-        ListTag list = tag.getList("jobs", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            ContractJob job = ContractJob.load(list.getCompound(i), registries);
+        for (ValueInput j : input.childrenListOrEmpty("jobs")) {
+            ContractJob job = ContractJob.load(j);
             if (job != null) {
                 jobs.add(job);
             }
         }
-        nextJobId = Math.max(1, tag.getInt("nextJob"));
+        nextJobId = Math.max(1, input.getIntOr("nextJob", 0));
         orders.clear();
-        ListTag orderList = tag.getList("orders", Tag.TAG_COMPOUND);
-        for (int i = 0; i < orderList.size(); i++) {
-            orders.add(com.tarbound.contract.CraftOrder.load(orderList.getCompound(i), registries));
+        for (ValueInput o : input.childrenListOrEmpty("orders")) {
+            orders.add(com.tarbound.contract.CraftOrder.load(o));
         }
-        nextOrderId = Math.max(1, tag.getInt("next_order"));
+        nextOrderId = Math.max(1, input.getIntOr("next_order", 0));
         loadedInto.clear();
-        ListTag loaded = tag.getList("loaded", Tag.TAG_COMPOUND); // since 0.50; absent before, so nothing protected
-        for (int m = 0; m < loaded.size(); m++) {
-            CompoundTag machine = loaded.getCompound(m);
+        for (ValueInput machine : input.childrenListOrEmpty("loaded")) {
             Map<ItemKey, Integer> ledger = new java.util.HashMap<>();
-            ListTag items = machine.getList("items", Tag.TAG_COMPOUND);
-            for (int i = 0; i < items.size(); i++) {
-                CompoundTag item = items.getCompound(i);
-                ItemStack.parse(registries, item.getCompound("item"))
-                        .ifPresent(stack -> ledger.merge(ItemKey.of(stack), item.getInt("count"), Integer::sum));
+            for (ValueInput item : machine.childrenListOrEmpty("items")) {
+                item.read("item", ItemStack.CODEC).ifPresent(stack -> ledger.merge(ItemKey.of(stack), item.getIntOr("count", 0), Integer::sum));
             }
             if (!ledger.isEmpty()) {
-                loadedInto.put(BlockPos.of(machine.getLong("pos")), ledger);
+                loadedInto.put(BlockPos.of(machine.getLongOr("pos", 0L)), ledger);
             }
         }
-        if (tag.hasUUID("radio_id")) {
-            radioId = tag.getUUID("radio_id");
-        }
-        if (tag.contains("hungry") && !tag.contains("nextJob")) {
-            hungry = tag.getBoolean("hungry"); // a client update
-            return;
-        }
-        spirit = Math.max(0, tag.getInt("spirit"));
-        energy = Math.max(0, tag.getInt("energy"));
-        burnFromPool = !tag.contains("burn_from_pool") || tag.getBoolean("burn_from_pool");
+        input.read("radio_id", net.minecraft.core.UUIDUtil.CODEC).ifPresent(id -> radioId = id);
+        spirit = Math.max(0, input.getIntOr("spirit", 0));
+        energy = Math.max(0, input.getIntOr("energy", 0));
+        burnFromPool = input.getBooleanOr("burn_from_pool", true);
         hungry = com.tarbound.spirit.Spirit.costs() && spirit <= 0;
+    }
+
+    /** Broken mid-order: every Shade working for this radio lets go of what it held. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide()) {
+            releaseAllShades();
+        }
     }
 }

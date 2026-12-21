@@ -1,5 +1,9 @@
 package com.tarbound.network;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -15,8 +19,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * Loads one operation into a bound machine, all or nothing: every input into a slot that accepts it
@@ -62,7 +64,7 @@ public final class MachineLoader {
         default void giveBackFluid(FluidStack fluid) {}
     }
 
-    private record Target(IItemHandler handler, int slot, boolean fuel) {}
+    private record Target(ResourceHandler<ItemResource> handler, int slot, boolean fuel) {}
 
     private record Step(Target target, ItemStack proto, int count) {}
 
@@ -84,7 +86,7 @@ public final class MachineLoader {
             return loadInner(level, machine, inputs, fluids, source);
         }
         StringBuilder before = new StringBuilder();
-        IFluidHandler tanks = fluids.isEmpty() ? null : MachineAccess.fluids(level, machine.pos());
+        ResourceHandler<FluidResource> tanks = fluids.isEmpty() ? null : MachineAccess.fluids(level, machine.pos());
         for (FluidStack f : fluids) {
             before.append(" | wants ").append(com.tarbound.TarboundDebug.fluid(f)).append(", pool has ").append(source.fluidAmount(f))
                     .append("mB; machine ").append(com.tarbound.TarboundDebug.tanks(tanks, f));
@@ -116,7 +118,7 @@ public final class MachineLoader {
         inputs = LooseMatch.widen(inputs, available.keySet()); // used tools count as the plain ones a recipe lists
 
         // Fluids: the machine must take each whole amount, and the source must have it.
-        IFluidHandler tanks = null;
+        ResourceHandler<FluidResource> tanks = null;
         if (!fluids.isEmpty()) {
             tanks = MachineAccess.fluids(level, machine.pos());
             if (tanks == null) {
@@ -184,7 +186,7 @@ public final class MachineLoader {
                     anyAvailable = true;
                     for (Target t : targets) {
                         if (t.fuel() == fuelPass && !used.contains(t)
-                                && (t.handler().insertItem(t.slot(), alt.copyWithCount(count), true).isEmpty()
+                                && (com.tarbound.util.Slots.insert(t.handler(), t.slot(), alt.copyWithCount(count), true).isEmpty()
                                         || acceptsInOrder(targets, used, t, alt.copyWithCount(count)))) {
                             step = new Step(t, alt.copyWithCount(1), count);
                             break;
@@ -213,10 +215,10 @@ public final class MachineLoader {
         boolean lit = machine.state().hasProperty(BlockStateProperties.LIT) && machine.state().getValue(BlockStateProperties.LIT);
         if (!spiritFed && !lit) {
             for (Target t : targets) {
-                if (!t.fuel() || used.contains(t) || !t.handler().getStackInSlot(t.slot()).isEmpty()) {
+                if (!t.fuel() || used.contains(t) || !com.tarbound.util.Slots.stack(t.handler(), t.slot()).isEmpty()) {
                     continue;
                 }
-                ItemStack fuel = pickFuel(available, t);
+                ItemStack fuel = pickFuel(level, available, t);
                 if (!fuel.isEmpty()) {
                     used.add(t);
                     plan.add(new Step(t, fuel, 1));
@@ -265,7 +267,7 @@ public final class MachineLoader {
         }
         for (int i = 0; i < plan.size(); i++) {
             Step step = plan.get(i);
-            ItemStack rest = step.target().handler().insertItem(step.target().slot(), step.proto().copyWithCount(got[i]), false);
+            ItemStack rest = com.tarbound.util.Slots.insert(step.target().handler(), step.target().slot(), step.proto().copyWithCount(got[i]), false);
             if (!rest.isEmpty()) {
                 rest = intoAnySlot(targets, step.target(), rest); // e.g. a basin wanting a second lot of an item in its first slot
             }
@@ -284,12 +286,12 @@ public final class MachineLoader {
      * first empty slot would take {@code stack}.
      */
     private static boolean acceptsInOrder(List<Target> targets, Set<Target> used, Target t, ItemStack stack) {
-        if (!t.handler().getStackInSlot(t.slot()).isEmpty()) {
+        if (!com.tarbound.util.Slots.stack(t.handler(), t.slot()).isEmpty()) {
             return false;
         }
         Target firstFree = null;
         for (Target o : targets) {
-            if (o.handler() != t.handler() || o.slot() >= t.slot() || !o.handler().getStackInSlot(o.slot()).isEmpty()) {
+            if (o.handler() != t.handler() || o.slot() >= t.slot() || !com.tarbound.util.Slots.stack(o.handler(), o.slot()).isEmpty()) {
                 continue;
             }
             if (!used.contains(o)) {
@@ -299,7 +301,7 @@ public final class MachineLoader {
                 firstFree = o;
             }
         }
-        return firstFree != null && firstFree.handler().insertItem(firstFree.slot(), stack, true).isEmpty();
+        return firstFree != null && com.tarbound.util.Slots.insert(firstFree.handler(), firstFree.slot(), stack, true).isEmpty();
     }
 
     /** What a planned slot refused at the last moment, offered to the machine's other (non-fuel) slots on the same inventory. */
@@ -313,9 +315,9 @@ public final class MachineLoader {
                 if (o.fuel() || o.handler() != planned.handler()) {
                     continue;
                 }
-                boolean same = ItemStack.isSameItemSameComponents(o.handler().getStackInSlot(o.slot()), rest);
+                boolean same = ItemStack.isSameItemSameComponents(com.tarbound.util.Slots.stack(o.handler(), o.slot()), rest);
                 if (pass == 0 ? same : !same) { // slots already holding it first
-                    rest = o.handler().insertItem(o.slot(), rest, false);
+                    rest = com.tarbound.util.Slots.insert(o.handler(), o.slot(), rest, false);
                 }
             }
         }
@@ -327,8 +329,8 @@ public final class MachineLoader {
      * scripted tanks have a max receive rate, as do many tech-mod tanks), so a simulated fill that takes some but not
      * all still counts if the tanks have the room for the rest; {@link #fillAll} then fills in several calls.
      */
-    private static boolean fits(IFluidHandler tanks, FluidStack f, int amount) {
-        int sim = tanks.fill(f.copyWithAmount(amount), IFluidHandler.FluidAction.SIMULATE);
+    private static boolean fits(ResourceHandler<FluidResource> tanks, FluidStack f, int amount) {
+        int sim = com.tarbound.util.Slots.fill(tanks, f.copyWithAmount(amount), true);
         if (sim >= amount) {
             return true;
         }
@@ -336,20 +338,20 @@ public final class MachineLoader {
             return false;
         }
         long room = 0;
-        for (int t = 0; t < tanks.getTanks(); t++) {
-            FluidStack in = tanks.getFluidInTank(t);
-            if (in.isEmpty() ? tanks.isFluidValid(t, f) : FluidStack.isSameFluidSameComponents(in, f)) {
-                room += Math.max(0, tanks.getTankCapacity(t) - in.getAmount());
+        for (int t = 0; t < com.tarbound.util.Slots.tanks(tanks); t++) {
+            FluidStack in = com.tarbound.util.Slots.fluid(tanks, t);
+            if (in.isEmpty() ? com.tarbound.util.Slots.valid(tanks, t, f) : FluidStack.isSameFluidSameComponents(in, f)) {
+                room += Math.max(0, com.tarbound.util.Slots.capacity(tanks, t) - in.getAmount());
             }
         }
         return room >= amount;
     }
 
     /** Fills all of {@code f}, a call at a time while the tanks keep taking some; returns how much went in. */
-    private static int fillAll(IFluidHandler tanks, FluidStack f) {
+    private static int fillAll(ResourceHandler<FluidResource> tanks, FluidStack f) {
         int done = 0;
         for (int calls = 0; calls < 64 && done < f.getAmount(); calls++) {
-            int in = tanks.fill(f.copyWithAmount(f.getAmount() - done), IFluidHandler.FluidAction.EXECUTE);
+            int in = com.tarbound.util.Slots.fill(tanks, f.copyWithAmount(f.getAmount() - done), false);
             if (in <= 0) {
                 break;
             }
@@ -361,7 +363,7 @@ public final class MachineLoader {
     /** Whether any of the machine's slots already holds one of {@code alts}. */
     private static boolean holdsAny(List<BoundInventory.SlotRef> refs, List<ItemStack> alts) {
         for (BoundInventory.SlotRef r : refs) {
-            ItemStack in = r.handler().getStackInSlot(r.slot());
+            ItemStack in = com.tarbound.util.Slots.stack(r.handler(), r.slot());
             if (in.isEmpty()) {
                 continue;
             }
@@ -382,7 +384,7 @@ public final class MachineLoader {
                 continue;
             }
             for (Target t : targets) {
-                if (!t.fuel() && !used.contains(t) && t.handler().insertItem(t.slot(), alt.copyWithCount(1), true).isEmpty()) {
+                if (!t.fuel() && !used.contains(t) && com.tarbound.util.Slots.insert(t.handler(), t.slot(), alt.copyWithCount(1), true).isEmpty()) {
                     return new Step(t, alt.copyWithCount(1), 1);
                 }
             }
@@ -397,7 +399,7 @@ public final class MachineLoader {
     private static boolean swapOutKept(List<BoundInventory.SlotRef> refs, List<ItemStack> wanted, Source source) {
         BoundInventory.SlotRef other = null;
         for (BoundInventory.SlotRef r : refs) {
-            ItemStack in = r.handler().getStackInSlot(r.slot());
+            ItemStack in = com.tarbound.util.Slots.stack(r.handler(), r.slot());
             if (in.isEmpty()) {
                 continue;
             }
@@ -411,7 +413,7 @@ public final class MachineLoader {
         if (other == null) {
             return false;
         }
-        ItemStack out = other.handler().extractItem(other.slot(), 64, false);
+        ItemStack out = com.tarbound.util.Slots.extract(other.handler(), other.slot(), 64, false);
         if (out.isEmpty()) {
             return false;
         }
@@ -425,7 +427,7 @@ public final class MachineLoader {
      * in {@code tarbound:pool_fuel} are considered (so jobs never burn tools or furniture), and only the
      * tag's own members are looked up, rather than walking the whole pool.
      */
-    private static ItemStack pickFuel(Map<ItemKey, Long> available, Target target) {
+    private static ItemStack pickFuel(Level level, Map<ItemKey, Long> available, Target target) {
         ItemStack best = ItemStack.EMPTY;
         int bestBurn = 0;
         boolean bestLasts = false;
@@ -435,8 +437,8 @@ public final class MachineLoader {
             if (available.getOrDefault(ItemKey.of(proto), 0L) <= 0) {
                 continue;
             }
-            int burn = proto.getBurnTime(null);
-            if (burn <= 0 || !target.handler().insertItem(target.slot(), proto.copyWithCount(1), true).isEmpty()) {
+            int burn = proto.getBurnTime(null, level.fuelValues());
+            if (burn <= 0 || !com.tarbound.util.Slots.insert(target.handler(), target.slot(), proto.copyWithCount(1), true).isEmpty()) {
                 continue;
             }
             boolean lasts = burn >= ONE_SMELT;

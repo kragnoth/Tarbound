@@ -1,4 +1,6 @@
 package com.tarbound.block;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import com.tarbound.network.RadioRegistry;
 import com.tarbound.registry.ModBlockEntities;
@@ -12,12 +14,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The Ossuary only remembers which radio it's tuned to. */
-public class OssuaryBlockEntity extends BlockEntity {
+public class OssuaryBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
     @Nullable
     private GlobalPos link;
     @Nullable
@@ -49,7 +51,7 @@ public class OssuaryBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter input) {
         super.applyImplicitComponents(input);
         GlobalPos fromItem = input.get(ModDataComponents.RADIO_LINK.get());
         if (fromItem != null) {
@@ -70,36 +72,23 @@ public class OssuaryBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        tag.remove("link");
-        tag.remove("link_id");
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("link");
+        output.discard("link_id");
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (link != null) {
-            CompoundTag l = new CompoundTag();
-            l.putString("dimension", link.dimension().location().toString());
-            l.putLong("pos", link.pos().asLong());
-            tag.put("link", l);
-            if (linkId != null) {
-                tag.putUUID("link_id", linkId);
-            }
-        }
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.storeNullable("link", GlobalPos.CODEC, link);
+        output.storeNullable("link_id", net.minecraft.core.UUIDUtil.CODEC, link == null ? null : linkId);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        link = null;
-        linkId = tag.hasUUID("link_id") ? tag.getUUID("link_id") : null;
-        if (tag.contains("link", Tag.TAG_COMPOUND)) {
-            CompoundTag l = tag.getCompound("link");
-            ResourceLocation dim = ResourceLocation.tryParse(l.getString("dimension"));
-            if (dim != null) {
-                link = GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dim), BlockPos.of(l.getLong("pos")));
-            }
-        }
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        link = input.read("link", GlobalPos.CODEC).orElse(null);
+        linkId = input.read("link_id", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
     }
 }

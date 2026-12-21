@@ -14,14 +14,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /**
@@ -161,7 +160,7 @@ final class PoolSearch {
             };
         }
 
-        private ResourceLocation key() {
+        private Identifier key() {
             return isFluid() ? BuiltInRegistries.FLUID.getKey(fluid.getFluid()) : BuiltInRegistries.ITEM.getKey(item.getItem());
         }
 
@@ -217,18 +216,20 @@ final class PoolSearch {
                 colors = new LinkedHashSet<>();
                 try {
                     if (isFluid()) {
-                        IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid.getFluid());
-                        int tint = ext.getTintColor(fluid) & 0xFFFFFF;
+                        int tint = FluidSprites.tint(fluid) & 0xFFFFFF;
                         if (tint != 0xFFFFFF) {
                             colors.add(nearest(tint).getName());
                         } else {
-                            TextureAtlasSprite s = Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                                    .apply(ext.getStillTexture(fluid));
+                            TextureAtlasSprite s = FluidSprites.stillSprite(fluid);
                             colors.addAll(dominant(s));
                         }
                     } else {
-                        TextureAtlasSprite s = Minecraft.getInstance().getItemRenderer().getModel(item, null, null, 0).getParticleIcon();
-                        colors.addAll(dominant(s));
+                        var state = new net.minecraft.client.renderer.item.ItemStackRenderState();
+                        Minecraft.getInstance().getItemModelResolver().updateForTopItem(state, item, net.minecraft.world.item.ItemDisplayContext.GUI, null, null, 0);
+                        var particle = state.pickParticleMaterial(net.minecraft.util.RandomSource.create(0));
+                        if (particle != null) {
+                            colors.addAll(dominant(particle.sprite()));
+                        }
                     }
                 } catch (RuntimeException ignored) {
                     // no texture to look at
@@ -253,7 +254,7 @@ final class PoolSearch {
             int total = 0;
             for (int x = 0; x < w; x++) {
                 for (int y = 0; y < h; y++) {
-                    int abgr = img.getPixelRGBA(x, y);
+                    int abgr = img.getPixel(x, y);
                     if ((abgr >>> 24) < 128) {
                         continue;
                     }

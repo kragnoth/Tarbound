@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
@@ -29,10 +29,10 @@ import mezz.jei.api.neoforge.NeoForgeTypes;
  * machine runs the recipe.
  */
 class MachineTransferHandler<R> implements IRecipeTransferHandler<ScryingFontMenu, R> {
-    private final RecipeType<R> recipeType;
+    private final IRecipeType<R> recipeType;
     private final IRecipeTransferHandlerHelper helper;
 
-    MachineTransferHandler(RecipeType<R> recipeType, IRecipeTransferHandlerHelper helper) {
+    MachineTransferHandler(IRecipeType<R> recipeType, IRecipeTransferHandlerHelper helper) {
         this.recipeType = recipeType;
         this.helper = helper;
     }
@@ -48,7 +48,7 @@ class MachineTransferHandler<R> implements IRecipeTransferHandler<ScryingFontMen
     }
 
     @Override
-    public RecipeType<R> getRecipeType() {
+    public IRecipeType<R> getRecipeType() {
         return recipeType;
     }
 

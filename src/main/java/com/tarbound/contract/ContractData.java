@@ -13,7 +13,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.network.codec.StreamCodec;
@@ -121,7 +121,8 @@ public record ContractData(List<List<ItemStack>> inputs, List<ItemStack> outputs
             return false;
         }
         for (ItemStack s : alts) {
-            if (s.isEmpty() || !s.hasCraftingRemainingItem() || !ItemStack.isSameItem(s.getCraftingRemainingItem(), s)) {
+            net.minecraft.world.item.ItemStackTemplate rem = s.isEmpty() ? null : s.getCraftingRemainder();
+            if (rem == null || !ItemStack.isSameItem(rem.create(), s)) {
                 return false;
             }
         }
@@ -157,7 +158,7 @@ public record ContractData(List<List<ItemStack>> inputs, List<ItemStack> outputs
     @Nullable
     public TagKey<Item> tagFor(int i) {
         String id = i < tags.size() ? tags.get(i) : "";
-        ResourceLocation loc = id.isEmpty() ? null : ResourceLocation.tryParse(id);
+        Identifier loc = id.isEmpty() ? null : Identifier.tryParse(id);
         return loc == null ? null : TagKey.create(Registries.ITEM, loc);
     }
 
@@ -218,8 +219,8 @@ public record ContractData(List<List<ItemStack>> inputs, List<ItemStack> outputs
             return null;
         }
         ItemStack first = alts.stream().filter(s -> !s.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
-        return first.getTags()
-                .filter(t -> BuiltInRegistries.ITEM.getTag(t).map(HolderSet::size).orElse(0) == items.size())
+        return first.tags()
+                .filter(t -> BuiltInRegistries.ITEM.get(t).map(HolderSet::size).orElse(0) == items.size())
                 .filter(t -> items.stream().allMatch(it -> it.builtInRegistryHolder().is(t)))
                 .findFirst()
                 .orElse(null);
@@ -234,7 +235,7 @@ public record ContractData(List<List<ItemStack>> inputs, List<ItemStack> outputs
         boolean changed = false;
         for (int i = 0; i < inputs.size(); i++) {
             TagKey<Item> tag = tagFor(i);
-            boolean ok = tag != null && BuiltInRegistries.ITEM.getTag(tag).isPresent()
+            boolean ok = tag != null && BuiltInRegistries.ITEM.get(tag).isPresent()
                     && inputs.get(i).stream().allMatch(s -> s.is(tag));
             clean.add(ok ? tags.get(i) : "");
             changed |= !clean.get(i).equals(tags.get(i));

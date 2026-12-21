@@ -7,12 +7,8 @@
     "PIP"
   ],
   "key": {
-    "P": {
-      "item": "tarbound:tar_soaked_planks"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    }
+    "P": "tarbound:tar_soaked_planks",
+    "I": "minecraft:iron_ingot"
   },
   "result": {
     "id": "tarbound:pitch_cask",

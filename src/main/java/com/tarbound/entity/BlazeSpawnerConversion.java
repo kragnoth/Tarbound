@@ -39,8 +39,8 @@ public final class BlazeSpawnerConversion {
         }
         // Handled here on both sides, so the flint and steel doesn't also light a fire.
         event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
-        if (level.isClientSide) {
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (level.isClientSide()) {
             return;
         }
         spawner.setEntityId(ModEntities.WEAKENED_BLAZE.get(), level.getRandom());
@@ -53,19 +53,21 @@ public final class BlazeSpawnerConversion {
             server.sendParticles(ParticleTypes.SOUL, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0.02);
         }
         if (event.getEntity() instanceof LivingEntity user) {
-            stack.hurtAndBreak(1, user, LivingEntity.getSlotForHand(event.getHand()));
+            stack.hurtAndBreak(1, user, event.getHand());
         }
     }
 
     /** The spawner's next spawn, or any entry in its spawn list, is a blaze. */
     private static boolean holdsBlaze(SpawnerBlockEntity spawner, Level level) {
-        CompoundTag tag = spawner.getSpawner().save(new CompoundTag());
-        if (isBlaze(tag.getCompound("SpawnData"))) {
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+        spawner.getSpawner().save(out);
+        CompoundTag tag = out.buildResult();
+        if (isBlaze(tag.getCompoundOrEmpty("SpawnData"))) {
             return true;
         }
-        ListTag potentials = tag.getList("SpawnPotentials", Tag.TAG_COMPOUND);
+        ListTag potentials = tag.getListOrEmpty("SpawnPotentials");
         for (int i = 0; i < potentials.size(); i++) {
-            if (isBlaze(potentials.getCompound(i).getCompound("data"))) {
+            if (isBlaze(potentials.getCompoundOrEmpty(i).getCompoundOrEmpty("data"))) {
                 return true;
             }
         }
@@ -73,6 +75,6 @@ public final class BlazeSpawnerConversion {
     }
 
     private static boolean isBlaze(CompoundTag spawnData) {
-        return "minecraft:blaze".equals(spawnData.getCompound("entity").getString("id"));
+        return "minecraft:blaze".equals(spawnData.getCompoundOrEmpty("entity").getStringOr("id", ""));
     }
 }

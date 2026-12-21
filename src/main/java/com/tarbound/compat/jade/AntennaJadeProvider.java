@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
@@ -19,10 +19,10 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 
 /** Tar Antenna: mode, reach, tuning, and whether the radio can reach it. */
-public enum AntennaJadeProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+public enum AntennaJadeProvider implements IServerDataProvider<BlockAccessor> {
     INSTANCE;
 
-    private static final ResourceLocation UID = Tarbound.id("tar_antenna");
+    private static final Identifier UID = Tarbound.id("tar_antenna");
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
@@ -43,34 +43,45 @@ public enum AntennaJadeProvider implements IBlockComponentProvider, IServerDataP
         }
     }
 
-    @Override
-    public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-        BlockState state = accessor.getBlockState();
-        PoolAccess mode = state.getValue(TarAntennaBlock.MODE);
-        tooltip.add(Component.translatable("jade.tarbound.antenna.mode",
-                Component.translatable("mode.tarbound." + mode.getSerializedName()).withStyle(TarAntennaBlock.modeColor(mode))));
-        tooltip.add(Component.translatable("jade.tarbound.antenna.reach", TarAntennaBlock.reach(state)).withStyle(ChatFormatting.GRAY));
-        CompoundTag data = accessor.getServerData();
-        if (!data.contains("tuned")) {
-            return;
-        }
-        int priority = data.getInt("priority");
-        if (priority != 0) {
-            tooltip.add(Component.translatable("gui.tarbound.antenna.priority", (priority > 0 ? "+" : "") + priority).withStyle(ChatFormatting.GRAY));
-        }
-        if (!data.getBoolean("tuned")) {
-            tooltip.add(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.RED));
-            return;
-        }
-        BlockPos radio = BlockPos.of(data.getLong("radio"));
-        tooltip.add(Component.translatable("jade.tarbound.tuned_to", radio.getX(), radio.getY(), radio.getZ()).withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.add(data.getBoolean("inRange")
-                ? Component.translatable("jade.tarbound.antenna.in_range").withStyle(ChatFormatting.GREEN)
-                : Component.translatable("jade.tarbound.antenna.out_of_range").withStyle(ChatFormatting.RED));
-    }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return UID;
+    }
+
+    /** The tooltip half (Jade 26.1: data and component providers are separate objects with the same id). */
+    public enum Client implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            BlockState state = accessor.getBlockState();
+            PoolAccess mode = state.getValue(TarAntennaBlock.MODE);
+            tooltip.add(Component.translatable("jade.tarbound.antenna.mode",
+                    Component.translatable("mode.tarbound." + mode.getSerializedName()).withStyle(TarAntennaBlock.modeColor(mode))));
+            tooltip.add(Component.translatable("jade.tarbound.antenna.reach", TarAntennaBlock.reach(state)).withStyle(ChatFormatting.GRAY));
+            CompoundTag data = accessor.getServerData();
+            if (!data.contains("tuned")) {
+                return;
+            }
+            int priority = data.getIntOr("priority", 0);
+            if (priority != 0) {
+                tooltip.add(Component.translatable("gui.tarbound.antenna.priority", (priority > 0 ? "+" : "") + priority).withStyle(ChatFormatting.GRAY));
+            }
+            if (!data.getBooleanOr("tuned", false)) {
+                tooltip.add(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.RED));
+                return;
+            }
+            BlockPos radio = BlockPos.of(data.getLongOr("radio", 0L));
+            tooltip.add(Component.translatable("jade.tarbound.tuned_to", radio.getX(), radio.getY(), radio.getZ()).withStyle(ChatFormatting.DARK_AQUA));
+            tooltip.add(data.getBooleanOr("inRange", false)
+                    ? Component.translatable("jade.tarbound.antenna.in_range").withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("jade.tarbound.antenna.out_of_range").withStyle(ChatFormatting.RED));
+        }
+
+        @Override
+        public Identifier getUid() {
+            return UID;
+        }
     }
 }

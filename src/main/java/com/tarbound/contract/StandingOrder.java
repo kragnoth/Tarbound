@@ -7,7 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.neoforge.common.Tags;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +33,7 @@ public record StandingOrder(TagKey<Item> tag, int count) {
         count = Math.max(1, Math.min(MAX_COUNT, count));
     }
 
-    public static StandingOrder of(ResourceLocation tag, int count) {
+    public static StandingOrder of(Identifier tag, int count) {
         return new StandingOrder(TagKey.create(Registries.ITEM, tag), count);
     }
 
@@ -44,7 +44,7 @@ public record StandingOrder(TagKey<Item> tag, int count) {
 
     /** {@link #tagName(TagKey)} for a tag id sent as text. */
     public static Component tagName(String tagId) {
-        ResourceLocation id = ResourceLocation.tryParse(tagId);
+        Identifier id = Identifier.tryParse(tagId);
         return id == null ? Component.literal("#" + tagId) : tagName(TagKey.create(Registries.ITEM, id));
     }
 
@@ -53,11 +53,11 @@ public record StandingOrder(TagKey<Item> tag, int count) {
     }
 
     private void write(RegistryFriendlyByteBuf buf) {
-        buf.writeResourceLocation(tag.location());
+        buf.writeIdentifier(tag.location());
         buf.writeVarInt(count);
     }
 
     private static StandingOrder read(RegistryFriendlyByteBuf buf) {
-        return of(buf.readResourceLocation(), buf.readVarInt());
+        return of(buf.readIdentifier(), buf.readVarInt());
     }
 }

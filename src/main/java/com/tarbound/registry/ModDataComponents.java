@@ -21,9 +21,9 @@ public final class ModDataComponents {
             COMPONENTS.registerComponentType("standing", b -> b.persistent(StandingOrder.CODEC).networkSynchronized(StandingOrder.STREAM_CODEC));
 
     /** On a Spirit Contract written from a crafting recipe: that recipe's id (run by crafting stations). */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.resources.ResourceLocation>> CRAFTING_RECIPE =
-            COMPONENTS.registerComponentType("crafting_recipe", b -> b.persistent(net.minecraft.resources.ResourceLocation.CODEC)
-                    .networkSynchronized(net.minecraft.resources.ResourceLocation.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.resources.Identifier>> CRAFTING_RECIPE =
+            COMPONENTS.registerComponentType("crafting_recipe", b -> b.persistent(net.minecraft.resources.Identifier.CODEC)
+                    .networkSynchronized(net.minecraft.resources.Identifier.STREAM_CODEC));
 
     /** On a crafting Spirit Contract written without substitutes: crafting stations use only the exact items it lists. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> EXACT_ITEMS =

@@ -3,7 +3,7 @@ package com.tarbound.client;
 import com.tarbound.block.ReliquaryBlockEntity;
 import com.tarbound.menu.ReliquaryMenu;
 import com.tarbound.net.RenameReliquaryPayload;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,12 +40,15 @@ public class ReliquaryScreen extends TarContainerScreen<ReliquaryMenu> {
         String value = nameBox.getValue().strip();
         if (!value.equals(sentName)) {
             sentName = value;
-            PacketDistributor.sendToServer(new RenameReliquaryPayload(menu.containerId, value));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new RenameReliquaryPayload(menu.containerId, value));
         }
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (nameBox.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 commitName();
@@ -55,16 +58,19 @@ public class ReliquaryScreen extends TarContainerScreen<ReliquaryMenu> {
             }
             if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
                 // Keep typed letters (E, numbers...) from closing the screen or swapping hotbar slots.
-                return nameBox.keyPressed(keyCode, scanCode, modifiers) || nameBox.canConsumeInput();
+                return nameBox.keyPressed(event) || nameBox.canConsumeInput();
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         boolean wasFocused = nameBox.isFocused();
-        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        boolean handled = super.mouseClicked(event, doubleClick);
         if (wasFocused && !nameBox.isFocused()) {
             commitName();
         }
@@ -91,36 +97,35 @@ public class ReliquaryScreen extends TarContainerScreen<ReliquaryMenu> {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (lockedSlotAt(mouseX, mouseY) >= 0) {
-            g.renderComponentTooltip(font, java.util.List.of(
+            g.setComponentTooltipForNextFrame(font, java.util.List.of(
                     Component.translatable("gui.tarbound.reliquary.locked").withStyle(net.minecraft.ChatFormatting.GOLD),
                     Component.translatable("gui.tarbound.reliquary.locked_hint").withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
         }
     }
 
     @Override
-    protected void renderExtras(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderExtras(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // Slots still waiting for a candle: an unlit candle, sunk in shadow.
         for (int i = menu.unlocked(); i < ReliquaryBlockEntity.CONTRACT_SLOTS; i++) {
             var slot = menu.slots.get(i);
             int x = leftPos + slot.x;
             int y = topPos + slot.y;
-            g.renderItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CANDLE), x, y);
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 200);
+            g.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CANDLE), x, y);
+            g.pose().pushMatrix();
             g.fill(x, y, x + 16, y + 16, 0xB0100C0A);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
         // a faint underline for the name box
         g.fill(leftPos + 7, topPos + 15, leftPos + imageWidth - 7, topPos + 16, nameBox != null && nameBox.isFocused() ? C_SPIRIT : C_SLOT_HI);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // The name box takes the title's place.
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
         if (minecraft != null && minecraft.level != null) {
             BlockState self = minecraft.level.getBlockState(menu.reliquaryPos());
             com.tarbound.block.ReliquaryBlock.Attach attach = self.getBlock() instanceof com.tarbound.block.ReliquaryBlock
@@ -135,7 +140,7 @@ public class ReliquaryScreen extends TarContainerScreen<ReliquaryMenu> {
                     ? Component.translatable("gui.tarbound.reliquary.nothing")
                     : Component.translatable("gui.tarbound.reliquary.bound_to", below.getBlock().getName());
             String text = font.plainSubstrByWidth(binding.getString(), imageWidth - 16 - font.width(playerInventoryTitle) - 8);
-            g.drawString(font, text, imageWidth - 8 - font.width(text), inventoryLabelY, tuned ? C_SPIRIT : 0xFFB0503C, false);
+            g.text(font, text, imageWidth - 8 - font.width(text), inventoryLabelY, tuned ? C_SPIRIT : 0xFFB0503C, false);
         }
     }
 }

@@ -1,5 +1,7 @@
 {
-  "parent": "neoforge:item/bucket",
-  "loader": "neoforge:fluid_container",
-  "fluid": "tarbound:essence_of_the_void"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/bucket",
+    "layer1": "neoforge:item/mask/bucket_fluid"
+  }
 }

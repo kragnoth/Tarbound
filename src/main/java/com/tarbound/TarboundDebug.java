@@ -1,5 +1,8 @@
 package com.tarbound;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -14,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 /**
  * Optional trace of what radios try to move, for bug reports: machine loads (items and fluids, and why one is
@@ -36,7 +38,7 @@ public final class TarboundDebug {
     /** {@code /tarbound trace} (ops): flips {@code debug.traceLoading} and says where the file is. */
     public static void registerCommands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("tarbound")
-                .requires(src -> src.hasPermission(2))
+                .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS))
                 .then(net.minecraft.commands.Commands.literal("trace").executes(ctx -> {
                     boolean now = !on();
                     com.tarbound.config.TarboundConfig.SERVER.traceLoading.set(now);
@@ -60,17 +62,17 @@ public final class TarboundDebug {
 
     /** Writes {@code msg} about the block at {@code pos} (skipped if it said exactly this there in the last 10 s). */
     public static void log(Level level, BlockPos pos, String what, String msg) {
-        if (!on() || level == null || level.isClientSide) {
+        if (!on() || level == null || level.isClientSide()) {
             return;
         }
-        String key = level.dimension().location() + "|" + pos.asLong() + "|" + what;
+        String key = level.dimension().identifier() + "|" + pos.asLong() + "|" + what;
         long now = System.currentTimeMillis();
         Seen seen = LAST.get(key);
         if (seen != null && seen.msg.equals(msg) && now - seen.at < REPEAT_MS) {
             return;
         }
         LAST.put(key, new Seen(msg, now));
-        write(LocalTime.now().format(TIME) + " [t" + level.getGameTime() + "] " + level.dimension().location().getPath()
+        write(LocalTime.now().format(TIME) + " [t" + level.getGameTime() + "] " + level.dimension().identifier().getPath()
                 + " " + pos.toShortString() + " " + what + ": " + msg);
     }
 
@@ -111,20 +113,20 @@ public final class TarboundDebug {
     }
 
     /** Every tank of a handler: contents, capacity, and whether it says {@code probe} is valid there. */
-    public static String tanks(IFluidHandler h, FluidStack probe) {
+    public static String tanks(ResourceHandler<FluidResource> h, FluidStack probe) {
         if (h == null) {
             return "no fluid handler";
         }
-        StringBuilder b = new StringBuilder(h.getClass().getName()).append(" tanks=").append(h.getTanks());
-        for (int i = 0; i < h.getTanks(); i++) {
-            b.append(" [").append(i).append(": ").append(fluid(h.getFluidInTank(i))).append(" / ").append(h.getTankCapacity(i));
+        StringBuilder b = new StringBuilder(h.getClass().getName()).append(" tanks=").append(com.tarbound.util.Slots.tanks(h));
+        for (int i = 0; i < com.tarbound.util.Slots.tanks(h); i++) {
+            b.append(" [").append(i).append(": ").append(fluid(com.tarbound.util.Slots.fluid(h, i))).append(" / ").append(com.tarbound.util.Slots.capacity(h, i));
             if (!probe.isEmpty()) {
-                b.append(", valid=").append(h.isFluidValid(i, probe));
+                b.append(", valid=").append(com.tarbound.util.Slots.valid(h, i, probe));
             }
             b.append(']');
         }
         if (!probe.isEmpty()) {
-            b.append(" simFill(").append(probe.getAmount()).append(")=").append(h.fill(probe.copy(), IFluidHandler.FluidAction.SIMULATE));
+            b.append(" simFill(").append(probe.getAmount()).append(")=").append(com.tarbound.util.Slots.fill(h, probe.copy(), true));
         }
         return b.toString();
     }

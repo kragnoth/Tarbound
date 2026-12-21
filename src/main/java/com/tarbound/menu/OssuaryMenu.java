@@ -1,4 +1,9 @@
 package com.tarbound.menu;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import com.tarbound.block.ReliquaryBlock;
 import com.tarbound.block.ReliquaryBlockEntity;
@@ -17,9 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /**
  * The Ossuary: every Reliquary tuned to its radio on one screen, with their contract slots, so contracts
@@ -66,7 +68,7 @@ public class OssuaryMenu extends AbstractContainerMenu {
     private final int contractSlotCount;
     private int page;
 
-    private OssuaryMenu(int containerId, Inventory inventory, ContainerLevelAccess access, List<Entry> entries, List<IItemHandler> handlers,
+    private OssuaryMenu(int containerId, Inventory inventory, ContainerLevelAccess access, List<Entry> entries, List<ItemStacksResourceHandler> handlers,
             List<ReliquaryBlockEntity> live) {
         super(ModMenus.OSSUARY.get(), containerId);
         this.access = access;
@@ -80,7 +82,7 @@ public class OssuaryMenu extends AbstractContainerMenu {
                 int index = i;
                 int x = 8 + (i % COLS) * 18;
                 int y = LIST_Y + onPage * ENTRY_H + SLOTS_DY + (i / COLS) * 18;
-                addSlot(new SlotItemHandler(handlers.get(e), i, x, y) {
+                addSlot(new ResourceHandlerSlot(handlers.get(e), handlers.get(e)::set, i, x, y) {
                     @Override
                     public boolean isActive() {
                         return entryIndex / PER_PAGE == page && index < entry.unlocked();
@@ -117,7 +119,7 @@ public class OssuaryMenu extends AbstractContainerMenu {
     /** Server: the menu for an Ossuary at {@code ossuary} working the radio at {@code radio}. */
     public static OssuaryMenu server(int containerId, Inventory inventory, Level level, BlockPos ossuary, List<ReliquaryBlockEntity> reliquaries) {
         List<Entry> entries = new ArrayList<>();
-        List<IItemHandler> handlers = new ArrayList<>();
+        List<ItemStacksResourceHandler> handlers = new ArrayList<>();
         for (ReliquaryBlockEntity r : reliquaries) {
             entries.add(entryFor(level, r));
             handlers.add(r.contractInventory());
@@ -135,17 +137,18 @@ public class OssuaryMenu extends AbstractContainerMenu {
     public static OssuaryMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
         int n = buf.readVarInt();
         List<Entry> entries = new ArrayList<>(n);
-        List<IItemHandler> mirrors = new ArrayList<>(n);
+        List<ItemStacksResourceHandler> mirrors = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             entries.add(Entry.read(buf));
-            mirrors.add(new ItemStackHandler(SLOTS_PER) {
+            mirrors.add(new ItemStacksResourceHandler(SLOTS_PER) {
                 @Override
-                public boolean isItemValid(int slot, ItemStack stack) {
+                public boolean isValid(int slot, ItemResource resource) {
+                    ItemStack stack = resource.toStack(1);
                     return ReliquaryBlockEntity.isContract(stack);
                 }
 
                 @Override
-                public int getSlotLimit(int slot) {
+                protected int getCapacity(int slot, ItemResource resource) {
                     return 1;
                 }
             });

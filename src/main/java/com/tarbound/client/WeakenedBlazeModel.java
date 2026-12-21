@@ -4,7 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tarbound.Tarbound;
 import com.tarbound.entity.WeakenedBlaze;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -12,9 +13,8 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.util.LightCoordsUtil;
 
 /**
  * The Weakened Blaze's own model: a blaze worn thin. Where a blaze has twelve rods in three tidy rings and a
@@ -30,7 +30,26 @@ import net.minecraft.util.Mth;
  * <p>Only the core and the wisps glow: they're drawn full-bright with a flickering colour, while the
  * (burnt-out) body takes the world's light, so the fire is the one thing that dims and gutters.
  */
-public class WeakenedBlazeModel extends HierarchicalModel<WeakenedBlaze> {
+public class WeakenedBlazeModel extends EntityModel<WeakenedBlazeModel.State> {
+    /** What the renderer reads off the blaze each frame. */
+    public static class State extends LivingEntityRenderState {
+        /** Each blaze runs on its own clock, so a group doesn't flicker or orbit in step. */
+        float clockOffset;
+        boolean shooting;
+        float coreGlow = 1.0F;
+        float flameGlow = 1.0F;
+    }
+
+    /** Which parts one copy of the model draws: the body in the world's light, the ember and the flame full-bright. */
+    public enum Part {
+        BODY, CORE, FLAME
+    }
+
+    private final Part part;
+
+    public Part part() {
+        return part;
+    }
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Tarbound.id("weakened_blaze"), "main");
 
     private static final float TAU = (float) (Math.PI * 2.0);
@@ -47,7 +66,6 @@ public class WeakenedBlazeModel extends HierarchicalModel<WeakenedBlaze> {
         return rod == 1 || rod == 4;
     }
 
-    private final ModelPart root;
     private final ModelPart head;
     private final ModelPart chip;
     private final ModelPart core;
@@ -65,8 +83,9 @@ public class WeakenedBlazeModel extends HierarchicalModel<WeakenedBlaze> {
     private float coreGlow = 1.0F;
     private float flameGlow = 1.0F;
 
-    public WeakenedBlazeModel(ModelPart root) {
-        this.root = root;
+    public WeakenedBlazeModel(ModelPart root, Part part) {
+        super(root);
+        this.part = part;
         this.head = root.getChild("head");
         this.chip = root.getChild("chip");
         this.core = root.getChild("core");
@@ -178,21 +197,14 @@ public class WeakenedBlazeModel extends HierarchicalModel<WeakenedBlaze> {
     }
 
     @Override
-    public ModelPart root() {
-        return this.root;
-    }
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float t = state.ageInTicks + state.clockOffset;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+        this.coreGlow = state.coreGlow;
+        this.flameGlow = state.flameGlow;
 
-    @Override
-    public void setupAnim(WeakenedBlaze entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        // Each blaze runs on its own clock, so a group doesn't flicker or orbit in step.
-        float t = ageInTicks + (entity.getId() * 37 % 400);
-
-        // Guttering: both glows are products of out-of-step sines, so they mostly hold and now and then drop out.
-        this.coreGlow = Mth.clamp(0.62F + 0.45F * Mth.sin(t * 0.83F) * Mth.sin(t * 1.91F + 1.3F) + 0.12F * Mth.sin(t * 5.3F), 0.2F, 1.0F);
-        this.flameGlow = Mth.clamp(0.6F + 0.5F * Mth.sin(t * 0.61F) * Mth.sin(t * 1.37F + 0.8F) + 0.15F * Mth.sin(t * 3.1F), 0.0F, 1.0F);
-        if (entity.isOnFire()) { // a blaze reports "on fire" while it's shooting; the flame flares up for it
-            this.flameGlow = Math.max(this.flameGlow, 0.9F);
-        }
 
         for (int i = 0; i < RODS; i++) {
             rodPose(i, t, this.pose);
@@ -254,32 +266,38 @@ public class WeakenedBlazeModel extends HierarchicalModel<WeakenedBlaze> {
             shard.xRot = t * 0.05F * (i + 1);
             shard.zRot = t * 0.03F * (i + 2);
         }
+
+        // One copy of the model per light level: hide what this copy doesn't draw.
+        for (ModelPart p : allParts()) {
+            p.visible = part == Part.BODY;
+        }
+        root().visible = true;
+        this.core.visible = part == Part.CORE;
+        for (int i = 0; i < WISPS; i++) {
+            this.wisps[i].visible = part == Part.FLAME && this.wispOn[i];
+        }
+    }
+
+    /** Works out the ember's and the flame's flicker for this frame (the renderer, in extractRenderState). */
+    static void glow(State state) {
+        float t = state.ageInTicks + state.clockOffset;
+        // Guttering: both glows are products of out-of-step sines, so they mostly hold and now and then drop out.
+        state.coreGlow = Mth.clamp(0.62F + 0.45F * Mth.sin(t * 0.83F) * Mth.sin(t * 1.91F + 1.3F) + 0.12F * Mth.sin(t * 5.3F), 0.2F, 1.0F);
+        state.flameGlow = Mth.clamp(0.6F + 0.5F * Mth.sin(t * 0.61F) * Mth.sin(t * 1.37F + 0.8F) + 0.15F * Mth.sin(t * 3.1F), 0.0F, 1.0F);
+        if (state.shooting) { // a blaze reports "on fire" while it's shooting; the flame flares up for it
+            state.flameGlow = Math.max(state.flameGlow, 0.9F);
+        }
     }
 
     // ---------------------------------------------------------------- drawing
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
-        // The body first, in the world's light, with the glowing parts held back...
-        this.core.visible = false;
-        for (ModelPart wisp : this.wisps) {
-            wisp.visible = false;
-        }
-        this.root.render(poseStack, buffer, packedLight, packedOverlay, color);
-
-        // ...then the ember and the flame, full-bright, dimmed and brightened by their flicker. They're children of
-        // the (untransformed) root, so drawing them straight from the same pose is the same as drawing them through it.
-        this.core.visible = true;
-        this.core.render(poseStack, buffer, LightTexture.FULL_BRIGHT, packedOverlay, FastColor.ARGB32.multiply(color, grey(0.3F + 0.7F * this.coreGlow)));
-        int flame = FastColor.ARGB32.multiply(color, grey(0.5F + 0.5F * this.flameGlow));
-        for (int i = 0; i < WISPS; i++) {
-            this.wisps[i].visible = this.wispOn[i];
-            this.wisps[i].render(poseStack, buffer, LightTexture.FULL_BRIGHT, packedOverlay, flame);
-        }
+    /** The tint the glowing copies are drawn with. */
+    static int glowColor(State state, Part part) {
+        return grey(part == Part.CORE ? 0.3F + 0.7F * state.coreGlow : 0.5F + 0.5F * state.flameGlow);
     }
 
     private static int grey(float level) {
         int v = Mth.clamp((int) (level * 255.0F), 0, 255);
-        return FastColor.ARGB32.color(255, v, v, v);
+        return net.minecraft.util.ARGB.color(255, v, v, v);
     }
 }

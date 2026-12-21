@@ -33,7 +33,7 @@ public final class RadioTuning {
         if (player == null || !player.isSecondaryUseActive() || !(level.getBlockState(pos).getBlock() instanceof ScryingFontBlock)) {
             return null;
         }
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             ItemStack stack = context.getItemInHand();
             GlobalPos target = GlobalPos.of(level.dimension(), pos.immutable());
             java.util.UUID id = com.tarbound.network.RadioRegistry.idAt(level, pos);
@@ -46,22 +46,22 @@ public final class RadioTuning {
                 stack.remove(ModDataComponents.RADIO_ID.get());
             }
             level.playSound(null, pos, ModSounds.FONT_TUNE.get(), SoundSource.BLOCKS, 0.6F, 1.3F);
-            player.displayClientMessage(Component.translatable(
+            player.sendOverlayMessage(Component.translatable(
                     already ? "message.tarbound.already_tuned" : "message.tarbound.tuned",
-                    stack.getHoverName(), pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.DARK_AQUA), true);
+                    stack.getHoverName(), pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.DARK_AQUA));
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     /** Tooltip line saying which radio (if any) a stack is tuned to. */
-    public static void appendTuning(ItemStack stack, List<Component> tooltip) {
+    public static void appendTuning(ItemStack stack, java.util.function.Consumer<Component> tooltip) {
         GlobalPos link = stack.get(ModDataComponents.RADIO_LINK.get());
         if (link == null) {
-            tooltip.add(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.GRAY));
         } else {
             BlockPos p = link.pos();
-            tooltip.add(Component.translatable("tooltip.tarbound.tuned", p.getX(), p.getY(), p.getZ(),
-                    link.dimension().location().toString()).withStyle(ChatFormatting.DARK_AQUA));
+            tooltip.accept(Component.translatable("tooltip.tarbound.tuned", p.getX(), p.getY(), p.getZ(),
+                    link.dimension().identifier().toString()).withStyle(ChatFormatting.DARK_AQUA));
         }
     }
 }

@@ -105,16 +105,16 @@ public class OssuaryBlock extends HorizontalDirectionalBlock implements EntityBl
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof OssuaryBlockEntity ossuary)) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
+        if (level.isClientSide() || !(level.getBlockEntity(pos) instanceof OssuaryBlockEntity ossuary)) {
+            return InteractionResult.SUCCESS;
         }
         if (ossuary.link() == null) {
-            player.displayClientMessage(Component.translatable("message.tarbound.ossuary.untuned").withStyle(ChatFormatting.GOLD), true);
+            player.sendOverlayMessage(Component.translatable("message.tarbound.ossuary.untuned").withStyle(ChatFormatting.GOLD));
             return InteractionResult.CONSUME;
         }
         ScryingFontBlockEntity font = ossuary.radio();
         if (font == null) {
-            player.displayClientMessage(Component.translatable("message.tarbound.ossuary.no_radio").withStyle(ChatFormatting.GOLD), true);
+            player.sendOverlayMessage(Component.translatable("message.tarbound.ossuary.no_radio").withStyle(ChatFormatting.GOLD));
             return InteractionResult.CONSUME;
         }
         List<ReliquaryBlockEntity> reliquaries = new ArrayList<>();
@@ -124,7 +124,7 @@ public class OssuaryBlock extends HorizontalDirectionalBlock implements EntityBl
             }
         }
         if (reliquaries.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.tarbound.ossuary.empty").withStyle(ChatFormatting.GOLD), true);
+            player.sendOverlayMessage(Component.translatable("message.tarbound.ossuary.empty").withStyle(ChatFormatting.GOLD));
             return InteractionResult.CONSUME;
         }
         // Named spirits first, alphabetically; then the rest by machine, then distance.

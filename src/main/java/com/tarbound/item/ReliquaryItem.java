@@ -23,9 +23,9 @@ public class ReliquaryItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
         RadioTuning.appendTuning(stack, tooltip);
-        tooltip.add(Component.translatable("tooltip.tarbound.reliquary").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("tooltip.tarbound.reliquary.anti_magnet").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.reliquary").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.reliquary.anti_magnet").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

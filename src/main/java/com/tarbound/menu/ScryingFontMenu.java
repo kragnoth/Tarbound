@@ -1,12 +1,14 @@
 package com.tarbound.menu;
 
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+
 import com.tarbound.net.ContentsPayload;
 import com.tarbound.net.FluidActionPayload;
 import com.tarbound.network.FluidKey;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import com.tarbound.net.FontActionPayload;
 import com.tarbound.net.TrayActionPayload;
@@ -24,7 +26,7 @@ import com.tarbound.network.TarNetwork;
 import com.tarbound.registry.ModBlocks;
 import com.tarbound.registry.ModMenus;
 import java.util.ArrayList;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +55,6 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -160,7 +161,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         }
 
         // Spirit store, synced as container data (vanilla sends each value as 16 bits, so ints use two).
-        if (inventory.player.level().isClientSide) {
+        if (inventory.player.level().isClientSide()) {
             spiritData = new net.minecraft.world.inventory.SimpleContainerData(SPIRIT_DATA);
         } else {
             spiritData = new net.minecraft.world.inventory.ContainerData() {
@@ -232,7 +233,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
      */
     private TarNetwork network() {
         Level level = player.level();
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return TarNetwork.EMPTY;
         }
         ScryingFontBlockEntity font = fontEntity();
@@ -275,8 +276,8 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 boardPaidAt = now;
                 if (font != null && !font.pay(com.tarbound.config.TarboundConfig.SERVER.boardCostPerSecond.get())) {
                     boardStarved = true;
-                    serverPlayer.displayClientMessage(Component.translatable("message.tarbound.board.hungry")
-                            .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), true);
+                    serverPlayer.sendOverlayMessage(Component.translatable("message.tarbound.board.hungry")
+                            .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
                 }
             }
             if (dirty || now - lastSyncAt >= SYNC_INTERVAL) {
@@ -425,8 +426,8 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             List<TrayPayload.Tank> tanks = new ArrayList<>();
             if (!b.isStation()) {
                 var fh = com.tarbound.network.MachineAccess.fluids(level, b.pos());
-                for (int t = 0; fh != null && t < fh.getTanks() && t < TrayPayload.Tank.MAX; t++) {
-                    tanks.add(new TrayPayload.Tank(fh.getFluidInTank(t).copy(), fh.getTankCapacity(t)));
+                for (int t = 0; fh != null && t < com.tarbound.util.Slots.tanks(fh) && t < TrayPayload.Tank.MAX; t++) {
+                    tanks.add(new TrayPayload.Tank(com.tarbound.util.Slots.fluid(fh, t).copy(), com.tarbound.util.Slots.capacity(fh, t)));
                 }
             }
             machines.add(new TrayPayload.Machine(b.pos(), b.state(), slots, roles, be != null && SpiritFire.feedsNow(level, b.pos(), be), contracts, name,
@@ -475,7 +476,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         BoundInventory machine = net.find(machinePos);
         if (font == null || machine == null || machine.kind() != BoundInventory.Kind.MACHINE
                 || !(com.tarbound.block.ReliquaryBlock.reliquaryFor(player.level(), machinePos) instanceof ReliquaryBlockEntity reliquary)) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fill.no_machine"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fill.no_machine"));
             return;
         }
         List<ContractData> slots = reliquary.contractSlots();
@@ -488,11 +489,11 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         }
         int clamped = Math.max(1, Math.min(ops, ScryingFontBlockEntity.maxOps()));
         if (font.workInUse() >= font.jobLimit()) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.job.too_many", font.jobLimit()), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.job.too_many", font.jobLimit()));
             return;
         }
         if (ScryingFontBlockEntity.maxOps(contract, net.countForJobs(contract.inputs()), net.countFluids()) < clamped) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.job.short"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.job.short"));
             return;
         }
         font.addJob(contract, clamped).requestedBy(serverPlayer.getUUID());
@@ -510,7 +511,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         ScryingFontBlockEntity font = fontEntity();
         TarNetwork net = network();
         if (font == null || !(com.tarbound.block.ReliquaryBlock.reliquaryFor(player.level(), machinePos) instanceof ReliquaryBlockEntity reliquary)) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fill.no_machine"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fill.no_machine"));
             return;
         }
         List<ContractData> slots = reliquary.contractSlots();
@@ -529,11 +530,11 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 net.countForJobs(allInputs), net.countFluids(),
                 font.planDepth(), font.planNodes());
         if (!plan.complete()) {
-            serverPlayer.displayClientMessage(Component.translatable(plan.truncated() ? "gui.tarbound.plan.too_big" : "gui.tarbound.job.short"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable(plan.truncated() ? "gui.tarbound.plan.too_big" : "gui.tarbound.job.short"));
             return;
         }
         if (font.workInUse() + 1 > font.jobLimit()) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.job.too_many", font.jobLimit()), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.job.too_many", font.jobLimit()));
             return;
         }
         if (plan.steps().size() > 1) {
@@ -542,12 +543,12 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             com.tarbound.block.ShadeBlockEntity shade = com.tarbound.block.ShadeBlockEntity.freeFor(player.level(), font, steps);
             if (shade == null) {
                 int best = com.tarbound.block.ShadeBlockEntity.bestFree(player.level(), font);
-                serverPlayer.displayClientMessage(best == 0 ? Component.translatable("gui.tarbound.order.no_shade")
-                        : Component.translatable("gui.tarbound.order.weak_shade", steps, com.tarbound.block.ShadeBlockEntity.rankFor(steps)), true);
+                serverPlayer.sendOverlayMessage(best == 0 ? Component.translatable("gui.tarbound.order.no_shade")
+                        : Component.translatable("gui.tarbound.order.weak_shade", steps, com.tarbound.block.ShadeBlockEntity.rankFor(steps)));
                 return;
             }
             if (!font.startOrder(serverPlayer.getUUID(), shade, plan, net)) {
-                serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.job.short"), true);
+                serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.job.short"));
                 return;
             }
         } else {
@@ -796,12 +797,12 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             return false;
         }
         ItemStack one = stack.copyWithCount(1);
-        return FluidUtil.getFluidHandler(one).isPresent() && FluidUtil.getFluidContained(one).isEmpty();
+        return net.neoforged.neoforge.transfer.access.ItemAccess.forStack(one).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM) != null && net.neoforged.neoforge.transfer.fluid.FluidUtil.getFirstStackContained(one).isEmpty();
     }
 
     /** An item holding some fluid (a water bucket). */
     public static boolean holdsFluid(ItemStack stack) {
-        return !stack.isEmpty() && FluidUtil.getFluidContained(stack.copyWithCount(1)).isPresent();
+        return !stack.isEmpty() && !net.neoforged.neoforge.transfer.fluid.FluidUtil.getFirstStackContained(stack.copyWithCount(1)).isEmpty();
     }
 
     public void handleFluidAction(ServerPlayer serverPlayer, FluidActionPayload.Action action, FluidStack fluid) {
@@ -819,18 +820,17 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 }
                 ItemStack container = useCarried ? carried.copyWithCount(1) : net.extract(new ItemStack(Items.BUCKET), 1);
                 if (container.isEmpty()) {
-                    serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fluid.no_bucket"), true);
+                    serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fluid.no_bucket"));
                     return;
                 }
-                FluidActionResult result = FluidUtil.tryFillContainer(container, net.source(fluid), Integer.MAX_VALUE, serverPlayer, true);
-                if (!result.isSuccess()) {
+                ItemStack filled = com.tarbound.util.FluidItems.fill(container, net.source(fluid));
+                if (filled.isEmpty()) {
                     if (!useCarried) {
                         giveBackToPool(serverPlayer, net, container);
                     }
-                    serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fluid.cant_fill", fluid.getHoverName()), true);
+                    serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fluid.cant_fill", fluid.getHoverName()));
                     return;
                 }
-                ItemStack filled = result.getResult();
                 if (useCarried) {
                     carried.shrink(1);
                     setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
@@ -845,12 +845,11 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 if (!holdsFluid(carried)) {
                     return;
                 }
-                FluidActionResult result = FluidUtil.tryEmptyContainer(carried.copyWithCount(1), net.sink(), Integer.MAX_VALUE, serverPlayer, true);
-                if (!result.isSuccess()) {
-                    serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fluid.no_room"), true);
+                ItemStack emptied = com.tarbound.util.FluidItems.empty(carried, net.sink());
+                if (emptied.isEmpty()) {
+                    serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fluid.no_room"));
                     return;
                 }
-                ItemStack emptied = result.getResult();
                 carried.shrink(1);
                 if (carried.isEmpty()) {
                     setCarried(emptied);
@@ -884,27 +883,27 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             return;
         }
         BoundInventory.SlotRef ref = b.slots().get(p.slot());
-        IItemHandler h = ref.handler();
+        ResourceHandler<ItemResource> h = ref.handler();
         int slot = ref.slot();
-        ItemStack inSlot = h.getStackInSlot(slot);
+        ItemStack inSlot = com.tarbound.util.Slots.stack(h, slot);
         ItemStack carried = getCarried();
 
         switch (p.action()) {
             case LEFT -> {
                 if (carried.isEmpty()) {
                     if (!inSlot.isEmpty()) {
-                        setCarried(h.extractItem(slot, inSlot.getMaxStackSize(), false));
+                        setCarried(com.tarbound.util.Slots.extract(h, slot, inSlot.getMaxStackSize(), false));
                     }
                 } else {
-                    setCarried(h.insertItem(slot, carried, false));
+                    setCarried(com.tarbound.util.Slots.insert(h, slot, carried, false));
                 }
             }
             case RIGHT -> {
                 if (carried.isEmpty()) {
                     if (!inSlot.isEmpty()) {
-                        setCarried(h.extractItem(slot, (inSlot.getCount() + 1) / 2, false));
+                        setCarried(com.tarbound.util.Slots.extract(h, slot, (inSlot.getCount() + 1) / 2, false));
                     }
-                } else if (h.insertItem(slot, carried.copyWithCount(1), false).isEmpty()) {
+                } else if (com.tarbound.util.Slots.insert(h, slot, carried.copyWithCount(1), false).isEmpty()) {
                     carried.shrink(1);
                     setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
                 }
@@ -913,13 +912,13 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 if (inSlot.isEmpty()) {
                     return;
                 }
-                ItemStack got = h.extractItem(slot, inSlot.getMaxStackSize(), false);
+                ItemStack got = com.tarbound.util.Slots.extract(h, slot, inSlot.getMaxStackSize(), false);
                 ItemStack rest = net.insert(got);
                 if (!rest.isEmpty()) {
                     serverPlayer.getInventory().add(rest);
                 }
                 if (!rest.isEmpty()) {
-                    rest = h.insertItem(slot, rest, false);
+                    rest = com.tarbound.util.Slots.insert(h, slot, rest, false);
                 }
                 if (!rest.isEmpty()) {
                     serverPlayer.drop(rest, false);
@@ -941,7 +940,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         wanted = resolveAll(wanted);
         TarNetwork net = network();
         if (!net.hasCraftingTable()) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.no_crafting_table"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.no_crafting_table"));
             return;
         }
         Inventory inventory = serverPlayer.getInventory();
@@ -962,7 +961,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         }
 
         Map<ItemKey, Long> available = net.countWithFillsFor(wanted); // filled buckets made from empty ones and the tanks count
-        for (ItemStack s : inventory.items) {
+        for (ItemStack s : inventory.getNonEquipmentItems()) {
             if (!s.isEmpty()) {
                 available.merge(ItemKey.of(s), (long) s.getCount(), Long::sum);
             }
@@ -1038,7 +1037,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         TarNetwork net = network();
         BoundInventory machine = net.find(pos);
         if (machine == null || machine.kind() != BoundInventory.Kind.MACHINE) {
-            serverPlayer.displayClientMessage(Component.translatable("gui.tarbound.fill.no_machine"), true);
+            serverPlayer.sendOverlayMessage(Component.translatable("gui.tarbound.fill.no_machine"));
             return;
         }
         Inventory inventory = serverPlayer.getInventory();
@@ -1067,7 +1066,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             @Override
             public Map<ItemKey, Long> snapshot() {
                 Map<ItemKey, Long> available = new HashMap<>(net.countContents());
-                for (ItemStack s : inventory.items) {
+                for (ItemStack s : inventory.getNonEquipmentItems()) {
                     if (!s.isEmpty()) {
                         available.merge(ItemKey.of(s), (long) s.getCount(), Long::sum);
                     }
@@ -1099,7 +1098,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         Component error = MachineLoader.load(serverPlayer.level(), machine, inputs, fluids,
                 loadingFont != null ? loadingFont.recordLoads(machine.pos(), playerSource) : playerSource);
         if (error != null) {
-            serverPlayer.displayClientMessage(error, true);
+            serverPlayer.sendOverlayMessage(error);
         }
         dirty = true;
         broadcastChanges();
@@ -1107,8 +1106,8 @@ public class ScryingFontMenu extends AbstractContainerMenu {
 
     private static int takeFromInventory(Inventory inventory, ItemStack proto, int amount) {
         int taken = 0;
-        for (int i = 0; i < inventory.items.size() && taken < amount; i++) {
-            ItemStack s = inventory.items.get(i);
+        for (int i = 0; i < inventory.getNonEquipmentItems().size() && taken < amount; i++) {
+            ItemStack s = inventory.getNonEquipmentItems().get(i);
             if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, proto)) {
                 int n = Math.min(amount - taken, s.getCount());
                 s.shrink(n);
@@ -1125,8 +1124,8 @@ public class ScryingFontMenu extends AbstractContainerMenu {
     private static int roomInInventory(Inventory inventory, ItemStack proto) {
         int room = 0;
         int max = proto.getMaxStackSize();
-        for (int i = 0; i < inventory.items.size(); i++) {
-            ItemStack s = inventory.items.get(i);
+        for (int i = 0; i < inventory.getNonEquipmentItems().size(); i++) {
+            ItemStack s = inventory.getNonEquipmentItems().get(i);
             if (s.isEmpty()) {
                 room += max;
             } else if (ItemStack.isSameItemSameComponents(s, proto)) {
@@ -1159,7 +1158,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
      * same item it held before, so repeated (and shift-) crafting keeps going.
      */
     void refillGrid(ItemStack[] before) {
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return;
         }
         TarNetwork net = network();
@@ -1200,9 +1199,9 @@ public class ScryingFontMenu extends AbstractContainerMenu {
      * the end.
      */
     @Override
-    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType type, Player clicker) {
-        boolean shift = type == net.minecraft.world.inventory.ClickType.QUICK_MOVE;
-        boolean right = type == net.minecraft.world.inventory.ClickType.PICKUP && button == 1;
+    public void clicked(int slotId, int button, net.minecraft.world.inventory.ContainerInput type, Player clicker) {
+        boolean shift = type == net.minecraft.world.inventory.ContainerInput.QUICK_MOVE;
+        boolean right = type == net.minecraft.world.inventory.ContainerInput.PICKUP && button == 1;
         if (slotId == RESULT_SLOT && (shift || right)) {
             if (clicker instanceof ServerPlayer sp) {
                 batchCraft(sp, shift);
@@ -1264,7 +1263,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 // The next result from the recipe we already have: no search across every recipe.
                 CraftingInput input = craftSlots.asCraftInput();
                 ItemStack again = lastRecipe.value().matches(input, level)
-                        ? lastRecipe.value().assemble(input, level.registryAccess()) : ItemStack.EMPTY;
+                        ? lastRecipe.value().assemble(input) : ItemStack.EMPTY;
                 resultSlots.setItem(0, again);
             }
         } finally {
@@ -1287,15 +1286,15 @@ public class ScryingFontMenu extends AbstractContainerMenu {
 
     /** The recipe the player picked among several the grid matches (kept while it still matches). */
     @Nullable
-    private ResourceLocation chosenRecipe;
+    private Identifier chosenRecipe;
     /** What the client was last told about recipe choices, so it's only resent when it changes. */
-    private List<ResourceLocation> sentChoices = List.of();
+    private List<Identifier> sentChoices = List.of();
     @Nullable
-    private ResourceLocation sentChoice;
+    private Identifier sentChoice;
 
     private void sendRecipeChoices(ServerPlayer serverPlayer, List<RecipeHolder<CraftingRecipe>> matches, @Nullable RecipeHolder<CraftingRecipe> shown) {
-        List<ResourceLocation> ids = matches.size() > 1 ? matches.stream().map(RecipeHolder::id).toList() : List.of();
-        ResourceLocation shownId = shown == null ? null : shown.id();
+        List<Identifier> ids = matches.size() > 1 ? matches.stream().map(h -> h.id().identifier()).toList() : List.of();
+        Identifier shownId = shown == null ? null : shown.id().identifier();
         if (ids.equals(sentChoices) && java.util.Objects.equals(shownId, sentChoice)) {
             return;
         }
@@ -1305,7 +1304,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         List<ItemStack> outputs = new ArrayList<>(ids.size());
         int selected = -1;
         for (int i = 0; i < ids.size(); i++) {
-            outputs.add(matches.get(i).value().assemble(input, serverPlayer.level().registryAccess()));
+            outputs.add(matches.get(i).value().assemble(input));
             if (ids.get(i).equals(shownId)) {
                 selected = i;
             }
@@ -1316,7 +1315,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
     }
 
     /** Server: the player picked one of the matching recipes. */
-    public void chooseRecipe(ServerPlayer serverPlayer, ResourceLocation id) {
+    public void chooseRecipe(ServerPlayer serverPlayer, Identifier id) {
         if (sentChoices.contains(id)) {
             chosenRecipe = id;
             updateCraftingResult(serverPlayer);
@@ -1324,7 +1323,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
     }
 
     // Client side of the recipe chooser.
-    private List<ResourceLocation> clientChoiceIds = List.of();
+    private List<Identifier> clientChoiceIds = List.of();
     private List<ItemStack> clientChoiceOutputs = List.of();
     private int clientChoice = -1;
 
@@ -1335,7 +1334,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
     }
 
     /** Client: the recipes the grid matches when there's more than one (else empty). */
-    public List<ResourceLocation> clientChoiceIds() {
+    public List<Identifier> clientChoiceIds() {
         return clientChoiceIds;
     }
 
@@ -1362,20 +1361,19 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         }
         // Every recipe these ingredients match: when there's more than one, the player picks (as with
         // Polymorph), and the pick holds while it still matches.
-        List<RecipeHolder<CraftingRecipe>> matches = new ArrayList<>(level.getServer().getRecipeManager()
-                .getRecipesFor(RecipeType.CRAFTING, input, level));
-        matches.removeIf(h -> !h.value().assemble(input, level.registryAccess()).isItemEnabled(level.enabledFeatures())
-                || h.value().assemble(input, level.registryAccess()).isEmpty());
+        List<RecipeHolder<CraftingRecipe>> matches = new ArrayList<>(com.tarbound.util.Recipes.craftingMatches((net.minecraft.server.level.ServerLevel) level, input));
+        matches.removeIf(h -> !h.value().assemble(input).isItemEnabled(level.enabledFeatures())
+                || h.value().assemble(input).isEmpty());
         Optional<RecipeHolder<CraftingRecipe>> recipe = matches.stream()
-                .filter(h -> h.id().equals(chosenRecipe)).findFirst()
-                .or(() -> level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level))
+                .filter(h -> h.id().identifier().equals(chosenRecipe)).findFirst()
+                .or(() -> level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, (net.minecraft.server.level.ServerLevel) level))
                 .filter(matches::contains)
                 .or(() -> matches.stream().findFirst());
         sendRecipeChoices(serverPlayer, matches, recipe.orElse(null));
         if (recipe.isPresent()) {
             RecipeHolder<CraftingRecipe> holder = recipe.get();
-            if (resultSlots.setRecipeUsed(level, serverPlayer, holder)) {
-                ItemStack assembled = holder.value().assemble(input, level.registryAccess());
+            if (resultSlots.setRecipeUsed(serverPlayer, holder)) {
+                ItemStack assembled = holder.value().assemble(input);
                 if (assembled.isItemEnabled(level.enabledFeatures())) {
                     result = assembled;
                     lastRecipe = holder;
@@ -1401,7 +1399,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         ItemStack original = stack.copy();
 
         if (index == RESULT_SLOT) {
-            access.execute((level, pos) -> stack.getItem().onCraftedBy(stack, level, player));
+            access.execute((level, pos) -> stack.getItem().onCraftedBy(stack, player));
             if (!moveItemStackTo(stack, INV_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
@@ -1419,7 +1417,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
         }
 
         // Everything else goes to/through the network, which only the server can see.
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return ItemStack.EMPTY;
         }
 
@@ -1457,7 +1455,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
                 }
                 if (machine.role(i) == pass) {
                     BoundInventory.SlotRef r = refs.get(i);
-                    rest = r.handler().insertItem(r.slot(), rest, false);
+                    rest = com.tarbound.util.Slots.insert(r.handler(), r.slot(), rest, false);
                 }
             }
         }
@@ -1481,7 +1479,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
     @Override
     public void removed(Player player) {
         super.removed(player);
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return;
         }
         // Return the grid to the network first; whatever doesn't fit goes back to the player.

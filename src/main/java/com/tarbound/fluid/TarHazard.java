@@ -34,7 +34,7 @@ public final class TarHazard {
     }
 
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity mob) || mob.level().isClientSide || mob.tickCount % 20 != 0
+        if (!(event.getEntity() instanceof LivingEntity mob) || mob.level().isClientSide() || mob.tickCount % 20 != 0
                 || !harmed(mob) || !TarboundConfig.SERVER.tarHarmsMobs.get() || !mob.isInFluidType(ModFluids.TAR_TYPE.get())) {
             return;
         }
@@ -49,7 +49,7 @@ public final class TarHazard {
         LivingEntity mob = event.getEntity();
         Level level = mob.level();
         double per = TarboundConfig.SERVER.tarSpiritPerHealth.get();
-        if (level.isClientSide || mob instanceof Player || mob instanceof com.tarbound.entity.Steward || per <= 0
+        if (level.isClientSide() || mob instanceof Player || mob instanceof com.tarbound.entity.Steward || per <= 0
                 || !(mob.isInFluidType(ModFluids.TAR_TYPE.get()) || event.getSource().is(TAR))) {
             return;
         }

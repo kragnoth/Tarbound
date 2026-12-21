@@ -1,4 +1,6 @@
 package com.tarbound.block;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import com.tarbound.network.FluidKey;
 import com.tarbound.network.ItemKey;
@@ -24,7 +26,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -37,7 +39,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
  * claimed (taken out of the pool, so nothing else can use it) and what the order's sub-crafts deliver.
  * The held items circle its head.
  */
-public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contract.OrderVessel {
+public class ShadeBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity implements com.tarbound.contract.OrderVessel {
     @Nullable
     private GlobalPos link;
     @Nullable
@@ -228,7 +230,7 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
 
     private void changed() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
@@ -257,14 +259,14 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             ShadeRegistry.add(level, worldPosition);
         }
     }
 
     @Override
     public void setRemoved() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             ShadeRegistry.remove(level, worldPosition);
         }
         super.setRemoved();
@@ -272,7 +274,7 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
 
     @Override
     public void onChunkUnloaded() {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             ShadeRegistry.remove(level, worldPosition);
         }
     }
@@ -280,7 +282,7 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
     // ------------------------------------------------------------------------------------------ item <-> block
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter input) {
         super.applyImplicitComponents(input);
         Integer r = input.get(ModDataComponents.SHADE_RANK.get());
         if (r != null) {
@@ -308,105 +310,58 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        tag.remove("link");
-        tag.remove("link_id");
-        tag.remove("rank");
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("link");
+        output.discard("link_id");
+        output.discard("rank");
     }
 
     // ------------------------------------------------------------------------------------------ save / sync
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (link != null) {
-            CompoundTag l = new CompoundTag();
-            l.putString("dimension", link.dimension().location().toString());
-            l.putLong("pos", link.pos().asLong());
-            tag.put("link", l);
-            if (linkId != null) {
-                tag.putUUID("link_id", linkId);
-            }
-        }
-        tag.putInt("order", orderId);
-        tag.putInt("rank", rank);
-        ListTag items = new ListTag();
-        for (Map.Entry<ItemKey, Long> e : held.entrySet()) {
-            CompoundTag t = new CompoundTag();
-            t.put("item", e.getKey().proto().save(registries));
-            t.putLong("n", e.getValue());
-            items.add(t);
-        }
-        tag.put("held", items);
-        ListTag fluids = new ListTag();
-        for (Map.Entry<FluidKey, Long> e : heldFluids.entrySet()) {
-            CompoundTag t = new CompoundTag();
-            t.put("fluid", e.getKey().proto().save(registries));
-            t.putLong("n", e.getValue());
-            fluids.add(t);
-        }
-        tag.put("held_fluids", fluids);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.storeNullable("link", GlobalPos.CODEC, link);
+        output.storeNullable("link_id", net.minecraft.core.UUIDUtil.CODEC, link == null ? null : linkId);
+        output.putInt("order", orderId);
+        output.putInt("rank", rank);
+        com.tarbound.util.Held.saveItems(output.childrenList("held"), held);
+        com.tarbound.util.Held.saveFluids(output.childrenList("held_fluids"), heldFluids);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("shown")) {
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        orderId = input.getIntOr("order", 0);
+        var shownList = input.list("shown", ItemStack.CODEC);
+        if (shownList.isPresent()) {
             // A client update: just the order flag, rank and the items to show.
-            orderId = tag.getInt("order");
-            rank = Math.max(1, tag.getInt("rank"));
+            rank = Math.max(1, input.getIntOr("rank", 1));
             List<ItemStack> list = new ArrayList<>();
-            ListTag l = tag.getList("shown", Tag.TAG_COMPOUND);
-            for (int i = 0; i < l.size(); i++) {
-                ItemStack.parse(registries, l.getCompound(i)).ifPresent(list::add);
-            }
+            shownList.get().forEach(list::add);
             shown = List.copyOf(list);
             return;
         }
-        link = null;
-        linkId = tag.hasUUID("link_id") ? tag.getUUID("link_id") : null;
-        if (tag.contains("link", Tag.TAG_COMPOUND)) {
-            CompoundTag l = tag.getCompound("link");
-            ResourceLocation dim = ResourceLocation.tryParse(l.getString("dimension"));
-            if (dim != null) {
-                link = GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dim), BlockPos.of(l.getLong("pos")));
-            }
-        }
-        orderId = tag.getInt("order");
-        rank = tag.contains("rank") ? Math.max(1, Math.min(MAX_RANK, tag.getInt("rank"))) : 1;
-        held.clear();
-        ListTag items = tag.getList("held", Tag.TAG_COMPOUND);
-        for (int i = 0; i < items.size(); i++) {
-            CompoundTag t = items.getCompound(i);
-            ItemStack s = ItemStack.parseOptional(registries, t.getCompound("item"));
-            if (!s.isEmpty()) {
-                held.merge(ItemKey.of(s), t.getLong("n"), Long::sum);
-            }
-        }
-        heldFluids.clear();
-        ListTag fluids = tag.getList("held_fluids", Tag.TAG_COMPOUND);
-        for (int i = 0; i < fluids.size(); i++) {
-            CompoundTag t = fluids.getCompound(i);
-            FluidStack f = FluidStack.parseOptional(registries, t.getCompound("fluid"));
-            if (!f.isEmpty()) {
-                heldFluids.merge(FluidKey.of(f), t.getLong("n"), Long::sum);
-            }
-        }
+        link = input.read("link", GlobalPos.CODEC).orElse(null);
+        linkId = input.read("link_id", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+        rank = Math.max(1, Math.min(MAX_RANK, input.getIntOr("rank", 1)));
+        com.tarbound.util.Held.loadItems(input.childrenListOrEmpty("held"), held);
+        com.tarbound.util.Held.loadFluids(input.childrenListOrEmpty("held_fluids"), heldFluids);
     }
 
     /** Clients get the order flag and up to nine held item kinds (most plentiful first), nothing more. */
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt("order", orderId);
-        tag.putInt("rank", rank);
-        ListTag list = new ListTag();
+    public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        output.putInt("order", orderId);
+        output.putInt("rank", rank);
+        var list = output.list("shown", ItemStack.CODEC);
         held.entrySet().stream()
                 .sorted(Map.Entry.<ItemKey, Long>comparingByValue().reversed())
                 .limit(9)
-                .forEach(e -> list.add(e.getKey().proto().save(registries)));
-        tag.put("shown", list);
-        return tag;
+                .forEach(e -> list.add(e.getKey().proto()));
+        return output.buildResult();
     }
 
     @Override
@@ -439,5 +394,19 @@ public class ShadeBlockEntity extends BlockEntity implements com.tarbound.contra
             }
         }
         return best;
+    }
+
+    /** Broken mid-order: the order is called off and the radio gets its stock back (or it spills here). */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide() && !free()) {
+            ScryingFontBlockEntity font = radio();
+            if (font != null) {
+                font.cancelOrder(orderId(), this);
+            }
+            if (!free()) {
+                release(null);
+            }
+        }
     }
 }

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "tarbound:item/tar_soaked_log"
+  }
+}

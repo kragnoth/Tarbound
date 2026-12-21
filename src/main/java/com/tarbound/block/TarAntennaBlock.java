@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import java.util.EnumMap;
@@ -34,7 +34,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -49,7 +49,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class TarAntennaBlock extends Block implements EntityBlock {
     public static final MapCodec<TarAntennaBlock> CODEC = simpleCodec(TarAntennaBlock::new);
     /** The way the antenna points: away from the block it's mounted on. */
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final EnumProperty<Stage> STAGE = EnumProperty.create("stage", Stage.class);
     /** Commune / Scry / Tithe: how the radio may use inventories touching this antenna. Same on every piece. */
     public static final EnumProperty<PoolAccess> MODE = EnumProperty.create("mode", PoolAccess.class);
@@ -162,7 +162,7 @@ public class TarAntennaBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         // A piece stacked onto a tuned column takes the column's tuning; a tuned piece stacked onto an
         // untuned column tunes the whole column.
-        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof TarAntennaBlockEntity antenna)) {
+        if (level.isClientSide() || !(level.getBlockEntity(pos) instanceof TarAntennaBlockEntity antenna)) {
             return;
         }
         if (placer instanceof net.minecraft.world.entity.player.Player player
@@ -198,8 +198,7 @@ public class TarAntennaBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
-            BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess tickAccess, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, net.minecraft.util.RandomSource random) {
         if (!canSurvive(state, level, pos)) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
@@ -261,33 +260,33 @@ public class TarAntennaBlock extends Block implements EntityBlock {
 
     /** Holding an item, clicks go to the item (placing or extending antennas), not to the mode switch. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
-        return stack.isEmpty() ? ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
     }
 
     /** Empty hand: right-click cycles the column's mode; shift-right-click opens its settings (mode and priority). */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player.isSecondaryUseActive()) {
-            if (level.isClientSide) {
+            if (level.isClientSide()) {
                 com.tarbound.client.AntennaScreen.open(pos); // only ever runs on the client
             } else {
                 // The server saw this click (claim and protection mods cancel it before here), so settings for this
                 // antenna are allowed from this player until they open another one or log out.
                 com.tarbound.net.TarboundPayloads.allowAntennaSettings(player, pos);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         PoolAccess mode = state.getValue(MODE).next();
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             setColumnMode(level, pos, state, mode);
             level.playSound(null, pos, SoundEvents.COPPER_BULB_TURN_ON, SoundSource.BLOCKS, 0.6F, 0.8F + mode.ordinal() * 0.2F);
-            player.displayClientMessage(Component.translatable("message.tarbound.antenna.mode",
+            player.sendOverlayMessage(Component.translatable("message.tarbound.antenna.mode",
                     Component.translatable("mode.tarbound." + mode.getSerializedName()).withStyle(modeColor(mode)),
-                    Component.translatable("mode.tarbound." + mode.getSerializedName() + ".desc").withStyle(ChatFormatting.GRAY)), true);
+                    Component.translatable("mode.tarbound." + mode.getSerializedName() + ".desc").withStyle(ChatFormatting.GRAY)));
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     /** Server: apply a settings-screen change to the column at {@code pos}. */

@@ -17,8 +17,12 @@ import net.minecraft.world.level.Level;
  * book). The original comes back.
  */
 public class CloneContractRecipe extends CustomRecipe {
-    public CloneContractRecipe(CraftingBookCategory category) {
-        super(category);
+    public static final CloneContractRecipe INSTANCE = new CloneContractRecipe();
+    public static final net.minecraft.world.item.crafting.RecipeSerializer<CloneContractRecipe> SERIALIZER =
+            new net.minecraft.world.item.crafting.RecipeSerializer<>(com.mojang.serialization.MapCodec.unit(INSTANCE),
+                    net.minecraft.network.codec.StreamCodec.unit(INSTANCE));
+
+    public CloneContractRecipe() {
     }
 
     private static boolean written(ItemStack s) {
@@ -64,7 +68,7 @@ public class CloneContractRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingInput input) {
         ItemStack orig = original(input);
         return orig.isEmpty() ? ItemStack.EMPTY : orig.copyWithCount(blanks(input));
     }
@@ -76,20 +80,17 @@ public class CloneContractRecipe extends CustomRecipe {
             ItemStack s = input.getItem(i);
             if (written(s)) {
                 out.set(i, s.copyWithCount(1)); // the original stays
-            } else if (s.hasCraftingRemainingItem()) {
-                out.set(i, s.getCraftingRemainingItem());
+            } else {
+                out.set(i, com.tarbound.util.LegacyNbt.remainder(s));
             }
         }
         return out;
     }
 
-    @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return width * height >= 2;
-    }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public RecipeSerializer getSerializer() {
         return ModRecipes.CLONE_CONTRACT.get();
     }
 }

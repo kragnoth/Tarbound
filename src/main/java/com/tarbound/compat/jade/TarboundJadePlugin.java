@@ -27,8 +27,8 @@ public class TarboundJadePlugin implements IWailaPlugin {
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(FontJadeProvider.INSTANCE, ScryingFontBlock.class);
-        registration.registerBlockComponent(ReliquaryJadeProvider.INSTANCE, ReliquaryBlock.class);
-        registration.registerBlockComponent(AntennaJadeProvider.INSTANCE, TarAntennaBlock.class);
+        registration.registerBlockComponent(FontJadeProvider.Client.INSTANCE, ScryingFontBlock.class);
+        registration.registerBlockComponent(ReliquaryJadeProvider.Client.INSTANCE, ReliquaryBlock.class);
+        registration.registerBlockComponent(AntennaJadeProvider.Client.INSTANCE, TarAntennaBlock.class);
     }
 }

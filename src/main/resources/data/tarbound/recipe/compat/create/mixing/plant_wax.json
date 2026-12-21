@@ -8,18 +8,10 @@
   "type": "create:mixing",
   "heat_requirement": "heated",
   "ingredients": [
-    {
-      "tag": "c:seeds"
-    },
-    {
-      "tag": "c:seeds"
-    },
-    {
-      "tag": "c:seeds"
-    },
-    {
-      "tag": "c:seeds"
-    }
+    "#c:seeds",
+    "#c:seeds",
+    "#c:seeds",
+    "#c:seeds"
   ],
   "results": [
     {

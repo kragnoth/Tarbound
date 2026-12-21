@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -47,36 +47,36 @@ public class SpiritBoardItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        return use(context.getLevel(), player, context.getHand()).getResult();
+        return use(context.getLevel(), player, context.getHand());
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         GlobalPos link = stack.get(ModDataComponents.RADIO_LINK.get());
-        if (link != null && !level.isClientSide) {
+        if (link != null && !level.isClientSide()) {
             link = follow(level, stack, link);
         }
         if (link == null) {
-            if (!level.isClientSide) {
-                player.displayClientMessage(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.GRAY), true);
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("tooltip.tarbound.untuned").withStyle(ChatFormatting.GRAY));
             }
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
         Component problem = reachProblem(player, link);
         if (problem != null) {
-            if (!level.isClientSide) {
-                player.displayClientMessage(problem.copy().withStyle(ChatFormatting.RED), true);
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(problem.copy().withStyle(ChatFormatting.RED));
             }
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
         BlockPos pos = link.pos();
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof com.tarbound.block.ScryingFontBlockEntity font
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof com.tarbound.block.ScryingFontBlockEntity font
                 && !font.canPay(TarboundConfig.SERVER.boardCostPerSecond.get())) {
-            player.displayClientMessage(Component.translatable("message.tarbound.board.hungry").withStyle(ChatFormatting.LIGHT_PURPLE), true);
-            return InteractionResultHolder.fail(stack);
+            player.sendOverlayMessage(Component.translatable("message.tarbound.board.hungry").withStyle(ChatFormatting.LIGHT_PURPLE));
+            return InteractionResult.FAIL;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             if (TarboundConfig.CLIENT.radioSounds.get()) {
                 player.playSound(ModSounds.FONT_TUNE.get(), 0.4F, 1.2F);
             }
@@ -86,7 +86,7 @@ public class SpiritBoardItem extends Item {
                     Component.translatable("container.tarbound.scrying_font")), pos);
             com.tarbound.TarboundAdvancements.award(player, com.tarbound.TarboundAdvancements.SPIRIT_BOARD);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -118,7 +118,7 @@ public class SpiritBoardItem extends Item {
         if (range > 0 && player.blockPosition().distSqr(link.pos()) > (double) range * range) {
             return Component.translatable("message.tarbound.board.too_far", range);
         }
-        if (!level.isClientSide && (!level.isLoaded(link.pos()) || !(level.getBlockEntity(link.pos()) instanceof ScryingFontBlockEntity))) {
+        if (!level.isClientSide() && (!level.isLoaded(link.pos()) || !(level.getBlockEntity(link.pos()) instanceof ScryingFontBlockEntity))) {
             return Component.translatable("message.tarbound.board.silent");
         }
         return null;
@@ -127,7 +127,7 @@ public class SpiritBoardItem extends Item {
     /** The player is carrying a Spirit Board tuned to the radio at {@code radio} (and can still reach it). */
     public static boolean carriesBoardFor(Player player, BlockPos radio) {
         GlobalPos target = GlobalPos.of(player.level().dimension(), radio);
-        for (ItemStack s : player.getInventory().items) {
+        for (ItemStack s : player.getInventory().getNonEquipmentItems()) {
             if (s.is(ModItems.SPIRIT_BOARD.get()) && target.equals(s.get(ModDataComponents.RADIO_LINK.get()))) {
                 return reachProblem(player, target) == null;
             }
@@ -138,8 +138,8 @@ public class SpiritBoardItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
         RadioTuning.appendTuning(stack, tooltip);
-        tooltip.add(Component.translatable("tooltip.tarbound.spirit_board").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.tarbound.spirit_board").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

@@ -15,43 +15,43 @@ public final class ModBlockEntities {
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ScryingFontBlockEntity>> SCRYING_FONT = BLOCK_ENTITIES.register("scrying_font",
-            () -> BlockEntityType.Builder.of(ScryingFontBlockEntity::new, ModBlocks.SCRYING_FONT.get()).build(null));
+            () -> new BlockEntityType<>(ScryingFontBlockEntity::new, ModBlocks.SCRYING_FONT.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReliquaryBlockEntity>> RELIQUARY = BLOCK_ENTITIES.register("reliquary",
-            () -> BlockEntityType.Builder.of(ReliquaryBlockEntity::new, ModBlocks.RELIQUARY.get()).build(null));
+            () -> new BlockEntityType<>(ReliquaryBlockEntity::new, ModBlocks.RELIQUARY.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ScribingLecternBlockEntity>> SCRIBING_LECTERN = BLOCK_ENTITIES.register("scribing_lectern",
-            () -> BlockEntityType.Builder.of(ScribingLecternBlockEntity::new, ModBlocks.SCRIBING_LECTERN.get()).build(null));
+            () -> new BlockEntityType<>(ScribingLecternBlockEntity::new, ModBlocks.SCRIBING_LECTERN.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TarAntennaBlockEntity>> TAR_ANTENNA = BLOCK_ENTITIES.register("tar_antenna",
-            () -> BlockEntityType.Builder.of(TarAntennaBlockEntity::new, ModBlocks.TAR_ANTENNA.get()).build(null));
+            () -> new BlockEntityType<>(TarAntennaBlockEntity::new, ModBlocks.TAR_ANTENNA.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.tarbound.block.TransientAntennaBlockEntity>> TRANSIENT_ANTENNA =
-            BLOCK_ENTITIES.register("transient_antenna", () -> BlockEntityType.Builder.of(com.tarbound.block.TransientAntennaBlockEntity::new,
-                    ModBlocks.TRANSIENT_ANTENNA.get()).build(null));
+            BLOCK_ENTITIES.register("transient_antenna", () -> new BlockEntityType<>(com.tarbound.block.TransientAntennaBlockEntity::new,
+                    ModBlocks.TRANSIENT_ANTENNA.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.tarbound.block.ShadeBlockEntity>> SHADE =
-            BLOCK_ENTITIES.register("shade", () -> BlockEntityType.Builder.of(com.tarbound.block.ShadeBlockEntity::new,
-                    ModBlocks.SHADE.get()).build(null));
+            BLOCK_ENTITIES.register("shade", () -> new BlockEntityType<>(com.tarbound.block.ShadeBlockEntity::new,
+                    ModBlocks.SHADE.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.tarbound.block.OssuaryBlockEntity>> OSSUARY =
-            BLOCK_ENTITIES.register("ossuary", () -> BlockEntityType.Builder.of(com.tarbound.block.OssuaryBlockEntity::new,
-                    ModBlocks.OSSUARY.get()).build(null));
+            BLOCK_ENTITIES.register("ossuary", () -> new BlockEntityType<>(com.tarbound.block.OssuaryBlockEntity::new,
+                    ModBlocks.OSSUARY.get()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.tarbound.block.PitchCaskBlockEntity>> PITCH_CASK =
-            BLOCK_ENTITIES.register("pitch_cask", () -> BlockEntityType.Builder.of(com.tarbound.block.PitchCaskBlockEntity::new,
-                    ModBlocks.PITCH_CASK.get()).build(null));
+            BLOCK_ENTITIES.register("pitch_cask", () -> new BlockEntityType<>(com.tarbound.block.PitchCaskBlockEntity::new,
+                    ModBlocks.PITCH_CASK.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.tarbound.block.BottomlessSeepBlockEntity>> BOTTOMLESS_SEEP =
-            BLOCK_ENTITIES.register("bottomless_seep", () -> BlockEntityType.Builder.of(com.tarbound.block.BottomlessSeepBlockEntity::new,
-                    ModBlocks.BOTTOMLESS_SEEP.get()).build(null));
+            BLOCK_ENTITIES.register("bottomless_seep", () -> new BlockEntityType<>(com.tarbound.block.BottomlessSeepBlockEntity::new,
+                    ModBlocks.BOTTOMLESS_SEEP.get()));
 
     private ModBlockEntities() {}
 }

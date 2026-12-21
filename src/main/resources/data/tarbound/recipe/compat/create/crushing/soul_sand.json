@@ -7,9 +7,7 @@
   ],
   "type": "create:crushing",
   "ingredients": [
-    {
-      "item": "minecraft:soul_sand"
-    }
+    "minecraft:soul_sand"
   ],
   "processing_time": 150,
   "results": [

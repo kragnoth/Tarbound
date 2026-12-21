@@ -1,7 +1,5 @@
 package com.tarbound.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tarbound.block.ReliquaryBlock;
 import com.tarbound.block.ScryingFontBlock;
 import com.tarbound.net.BindingsPayload;
@@ -10,8 +8,6 @@ import com.tarbound.net.ClientBindings;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -19,7 +15,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -57,7 +52,7 @@ public final class BindingHighlight {
             BlockState state = mc.level.getBlockState(pos);
             if (state.getBlock() instanceof ScryingFontBlock) {
                 if (!pos.equals(radio) || now - lastRequest >= REQUEST_EVERY || now < lastRequest) {
-                    PacketDistributor.sendToServer(new BindingsRequestPayload(pos));
+                    net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new BindingsRequestPayload(pos));
                     lastRequest = now;
                 }
                 radio = pos.immutable();
@@ -75,38 +70,31 @@ public final class BindingHighlight {
         }
     }
 
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || (radio == null && reliquaryTargets == null)) {
+    public static void onSubmitGeometry(net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent event) {
+        if (radio == null && reliquaryTargets == null) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        Vec3 cam = event.getCamera().getPosition();
-        PoseStack pose = event.getPoseStack();
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(MachineHighlight.LINES_THROUGH_WALLS);
+        Vec3 cam = event.getLevelRenderState().cameraRenderState.pos;
         if (reliquaryTargets != null) {
-            boxes(pose, lines, cam, reliquaryTargets, 0.55F, 0.95F, 1.0F);
+            boxes(event, cam, reliquaryTargets, 0.55F, 0.95F, 1.0F);
         } else {
             BindingsPayload b = ClientBindings.latest();
             if (b != null && b.font().equals(radio)) {
-                boxes(pose, lines, cam, b.storage(), 1.0F, 0.8F, 0.3F);
-                boxes(pose, lines, cam, b.machines(), 0.55F, 0.95F, 1.0F);
-                boxes(pose, lines, cam, b.tanks(), 0.4F, 0.6F, 1.0F);
-                boxes(pose, lines, cam, b.unbound(), 1.0F, 0.3F, 0.3F);
+                boxes(event, cam, b.storage(), 1.0F, 0.8F, 0.3F);
+                boxes(event, cam, b.machines(), 0.55F, 0.95F, 1.0F);
+                boxes(event, cam, b.tanks(), 0.4F, 0.6F, 1.0F);
+                boxes(event, cam, b.unbound(), 1.0F, 0.3F, 0.3F);
             }
         }
-        buffers.endBatch(MachineHighlight.LINES_THROUGH_WALLS);
-        pose.popPose();
     }
 
-    private static void boxes(PoseStack pose, VertexConsumer lines, Vec3 cam, List<BlockPos> positions, float r, float g, float b) {
+    private static void boxes(net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent event, Vec3 cam, List<BlockPos> positions,
+            float r, float g, float b) {
         for (BlockPos p : positions) {
             if (Vec3.atCenterOf(p).distanceToSqr(cam) > MAX_DRAW_DISTANCE * MAX_DRAW_DISTANCE) {
                 continue;
             }
-            LevelRenderer.renderLineBox(pose, lines, new AABB(p).inflate(0.01), r, g, b, 0.8F);
+            LinesThroughWalls.box(event, new AABB(p).inflate(0.01), LinesThroughWalls.argb(r, g, b, 0.8F));
         }
     }
 }

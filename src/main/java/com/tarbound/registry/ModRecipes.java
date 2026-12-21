@@ -10,11 +10,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModRecipes {
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Tarbound.MODID);
 
-    public static final DeferredHolder<RecipeSerializer<?>, ToolShapelessRecipe.Serializer> SHAPELESS_TOOL =
-            SERIALIZERS.register("shapeless_tool", ToolShapelessRecipe.Serializer::new);
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ToolShapelessRecipe>> SHAPELESS_TOOL =
+            SERIALIZERS.register("shapeless_tool", () -> ToolShapelessRecipe.SERIALIZER);
 
-    public static final DeferredHolder<RecipeSerializer<?>, net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<com.tarbound.recipe.CloneContractRecipe>> CLONE_CONTRACT =
-            SERIALIZERS.register("clone_contract", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(com.tarbound.recipe.CloneContractRecipe::new));
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<com.tarbound.recipe.CloneContractRecipe>> CLONE_CONTRACT =
+            SERIALIZERS.register("clone_contract", () -> com.tarbound.recipe.CloneContractRecipe.SERIALIZER);
 
     private ModRecipes() {}
 }

@@ -2,21 +2,11 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "minecraft:bucket"
-    },
-    {
-      "item": "tarbound:weakened_soul"
-    },
-    {
-      "item": "tarbound:weakened_soul"
-    },
-    {
-      "item": "tarbound:weakened_soul"
-    },
-    {
-      "item": "tarbound:weakened_soul"
-    }
+    "minecraft:bucket",
+    "tarbound:weakened_soul",
+    "tarbound:weakened_soul",
+    "tarbound:weakened_soul",
+    "tarbound:weakened_soul"
   ],
   "result": {
     "id": "tarbound:tar_bucket",

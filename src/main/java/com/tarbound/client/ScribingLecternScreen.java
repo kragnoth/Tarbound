@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,7 +25,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.tarbound.menu.ScribingLecternMenu.*;
@@ -117,7 +116,7 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             }
         };
         if (minecraft != null && minecraft.player != null) {
-            minecraft.player.getInventory().items.forEach(look);
+            minecraft.player.getInventory().getNonEquipmentItems().forEach(look);
         }
         menu.slots.forEach(slot -> look.accept(slot.getItem()));
         contracted = made;
@@ -172,9 +171,9 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             return;
         }
         if (draft().processing) {
-            PacketDistributor.sendToServer(new WriteContractPayload(menu.containerId, draft().processingContract()));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new WriteContractPayload(menu.containerId, draft().processingContract()));
         } else {
-            PacketDistributor.sendToServer(new WriteCraftingGridPayload(menu.containerId, draft().gridList(), draft().substitutes));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new WriteCraftingGridPayload(menu.containerId, draft().gridList(), draft().substitutes));
         }
     }
 
@@ -186,8 +185,10 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             var level = Minecraft.getInstance().level;
             if (level != null && !draft().processing) {
                 CraftingInput input = CraftingInput.of(3, 3, draft().gridList());
-                result = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
-                        .map(h -> h.value().assemble(input, level.registryAccess()))
+                result = ClientRecipes.byType(RecipeType.CRAFTING).stream()
+                        .filter(h -> h.value().matches(input, level))
+                        .findFirst()
+                        .map(h -> h.value().assemble(input))
                         .orElse(ItemStack.EMPTY);
             }
         }
@@ -270,7 +271,10 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         GhostTarget t = targetAt(mx, my);
         if (t != null) {
             if (button == 1) {
@@ -279,8 +283,8 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
                 ItemStack carried = menu.getCarried();
                 if (!carried.isEmpty()) {
                     // a filled bucket or tank on the cursor sets its fluid, when shift is held (or for fluid-only slots)
-                    FluidStack fluid = t.takesFluids() && Screen.hasShiftDown()
-                            ? FluidUtil.getFluidContained(carried).orElse(FluidStack.EMPTY) : FluidStack.EMPTY;
+                    FluidStack fluid = t.takesFluids() && net.minecraft.client.Minecraft.getInstance().hasShiftDown()
+                            ? net.neoforged.neoforge.transfer.fluid.FluidUtil.getFirstStackContained(carried) : FluidStack.EMPTY;
                     if (!fluid.isEmpty()) {
                         setGhost(t, fluid);
                     } else {
@@ -290,7 +294,7 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             }
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -299,7 +303,7 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
         if (t != null && t.part() != Part.GRID && dy != 0) {
             Ghost g = ghostAt(t);
             if (!g.isEmpty()) {
-                int step = !g.fluid().isEmpty() ? (Screen.hasShiftDown() ? 1000 : 100) : (Screen.hasShiftDown() ? 16 : 1);
+                int step = !g.fluid().isEmpty() ? (net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? 1000 : 100) : (net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? 16 : 1);
                 int amount = g.amount() + (dy > 0 ? step : -step);
                 if (!g.fluid().isEmpty() && dy < 0 && g.amount() > 1 && amount < 1) {
                     amount = 1;
@@ -321,7 +325,7 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
 
     private void sendGeneralize() {
         if (!tags.isEmpty()) {
-            PacketDistributor.sendToServer(new GeneralizeContractPayload(menu.containerId, tags.get(tagIndex).location()));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new GeneralizeContractPayload(menu.containerId, tags.get(tagIndex).location()));
         }
     }
 
@@ -353,15 +357,15 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
     // ---------------------------------------------------------------- drawing
 
     @Override
-    protected void renderExtras(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderExtras(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         for (GhostTarget t : ghostTargets()) {
             Rect2i r = t.area();
             inset(g, r.getX() - 1, r.getY() - 1, 18, 18);
             Ghost ghost = ghostAt(t);
             if (!ghost.item().isEmpty()) {
-                g.renderItem(ghost.item(), r.getX(), r.getY());
+                g.item(ghost.item(), r.getX(), r.getY());
                 if (t.part() != Part.GRID) {
-                    g.renderItemDecorations(font, ghost.item(), r.getX(), r.getY());
+                    g.itemDecorations(font, ghost.item(), r.getX(), r.getY());
                 }
                 if (t.part() == Part.INPUT && draft().substitutes && !ghost.alternatives().isEmpty()) {
                     g.fill(r.getX(), r.getY(), r.getX() + 3, r.getY() + 3, C_SPIRIT); // marks an input with substitutes
@@ -369,20 +373,19 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
                 if (t.part() != Part.OUTPUT) {
                     // top right: green if a contract you carry makes this ingredient, amber if none does yet
                     int mark = contracted.contains(ghost.item().getItem()) ? 0xFF6FD66F : 0xFFE0A040;
-                    g.pose().pushPose();
-                    g.pose().translate(0, 0, 250);
+                    g.pose().pushMatrix();
                     g.fill(r.getX() + 13, r.getY(), r.getX() + 16, r.getY() + 3, mark);
-                    g.pose().popPose();
+                    g.pose().popMatrix();
                 }
             } else if (!ghost.fluid().isEmpty()) {
                 ScryingFontScreen.renderFluid(g, ghost.fluid(), r.getX(), r.getY(), 16, 16);
                 String amount = ghost.fluid().getAmount() >= 1000 && ghost.fluid().getAmount() % 1000 == 0
                         ? (ghost.fluid().getAmount() / 1000) + "B" : ghost.fluid().getAmount() + "";
-                g.pose().pushPose();
-                g.pose().translate(r.getX() + 16, r.getY() + 11, 300);
-                g.pose().scale(0.5F, 0.5F, 1F);
-                g.drawString(font, amount, -font.width(amount), 0, 0xFFFFFFFF, true);
-                g.pose().popPose();
+                g.pose().pushMatrix();
+                g.pose().translate(r.getX() + 16, r.getY() + 11);
+                g.pose().scale(0.5F, 0.5F);
+                g.text(font, amount, -font.width(amount), 0, 0xFFFFFFFF, true);
+                g.pose().popMatrix();
             }
         }
         // arrow from the grid to the outputs
@@ -397,8 +400,8 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             inset(g, r.getX() - 3, r.getY() - 3, 22, 22);
             ItemStack out = result();
             if (!out.isEmpty()) {
-                g.renderItem(out, r.getX(), r.getY());
-                g.renderItemDecorations(font, out, r.getX(), r.getY());
+                g.item(out, r.getX(), r.getY());
+                g.itemDecorations(font, out, r.getX(), r.getY());
             }
         }
         // hover highlight
@@ -410,13 +413,13 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, C_TEXT, false);
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, title, titleLabelX, titleLabelY, C_TEXT, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
         if (!tags.isEmpty()) {
             String text = font.plainSubstrByWidth(StandingOrder.tagName(tags.get(tagIndex)).getString()
                     + (tags.size() > 1 ? "  (" + (tagIndex + 1) + "/" + tags.size() + ")" : ""), imageWidth - 48);
-            g.drawString(font, text, (imageWidth - font.width(text)) / 2, PICK_Y + 2, C_SPIRIT, false);
+            g.text(font, text, (imageWidth - font.width(text)) / 2, PICK_Y + 2, C_SPIRIT, false);
             return;
         }
         Component hint = !menu.hasBlank()
@@ -426,14 +429,14 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
                 : Component.translatable("gui.tarbound.lectern.hint_write");
         int y = PICK_Y;
         for (var line : font.split(hint, imageWidth - 16)) {
-            g.drawString(font, line, (imageWidth - font.width(line)) / 2, y, C_TEXT_DIM, false);
+            g.text(font, line, (imageWidth - font.width(line)) / 2, y, C_TEXT_DIM, false);
             y += 10;
         }
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (!menu.getCarried().isEmpty()) {
             return;
         }
@@ -458,9 +461,9 @@ public class ScribingLecternScreen extends TarContainerScreen<ScribingLecternMen
             }
             lines.add(Component.translatable(t.part() == Part.GRID ? "gui.tarbound.lectern.ghost_tip" : "gui.tarbound.lectern.ghost_tip_amount")
                     .withStyle(ChatFormatting.DARK_GRAY));
-            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         } else if (!draft().processing && resultArea().contains(mouseX, mouseY) && !result().isEmpty()) {
-            g.renderTooltip(font, result(), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, result(), mouseX, mouseY);
         }
     }
 }

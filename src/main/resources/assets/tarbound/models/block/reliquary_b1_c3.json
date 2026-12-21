@@ -4,7 +4,7 @@
   "textures": {
     "skull": "minecraft:entity/skeleton/skeleton",
     "cover": "minecraft:block/chiseled_bookshelf_occupied",
-    "pages": "minecraft:entity/enchanting_table_book",
+    "pages": "minecraft:entity/enchantment/enchanting_table_book",
     "candle": "minecraft:block/candle_lit",
     "particle": "minecraft:block/bone_block_side"
   },

@@ -46,7 +46,7 @@ public final class TarSwallow {
         // Tar is thick: items in it slow right down and settle, on both sides so the client's guess matches.
         Vec3 v = item.getDeltaMovement();
         item.setDeltaMovement(v.x * 0.6, v.y * 0.6 - 0.004, v.z * 0.6);
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             bubbles(level, item);
             return;
         }
@@ -54,11 +54,11 @@ public final class TarSwallow {
             return;
         }
         CompoundTag data = item.getPersistentData();
-        if (data.getBoolean(PINNED)) {
+        if (data.getBooleanOr(PINNED, false)) {
             return; // a hoard (or another mod) holds it
         }
         long now = level.getGameTime();
-        if (data.contains(SPAT) && now < data.getLong(SPAT)) {
+        if (data.contains(SPAT) && now < data.getLongOr(SPAT, 0L)) {
             return;
         }
         ScryingFontBlockEntity font = radioFor(level, item.blockPosition());
@@ -66,7 +66,7 @@ public final class TarSwallow {
             data.remove(SINK);
             return; // wild tar: it just sits there
         }
-        int sunk = data.getInt(SINK) + STEP;
+        int sunk = data.getIntOr(SINK, 0) + STEP;
         if (sunk < TarboundConfig.SERVER.tarSwallowTicks.get()) {
             data.putInt(SINK, sunk);
             return;
@@ -78,7 +78,7 @@ public final class TarSwallow {
             spit(item, data, now); // the pool is full (or none of its storage takes this)
         } else if (rest.isEmpty()) {
             level.playSound(null, item.getX(), item.getY(), item.getZ(), ModSounds.TAR_GULP.get(), SoundSource.BLOCKS, 0.8F,
-                    0.8F + level.random.nextFloat() * 0.3F);
+                    0.8F + level.getRandom().nextFloat() * 0.3F);
             item.discard();
         } else {
             item.setItem(rest);
@@ -105,21 +105,21 @@ public final class TarSwallow {
     private static void spit(ItemEntity item, CompoundTag data, long now) {
         data.putLong(SPAT, now + TarboundConfig.SERVER.tarSwallowRetryTicks.get());
         Level level = item.level();
-        item.setDeltaMovement(item.getDeltaMovement().add((level.random.nextDouble() - 0.5) * 0.1, 0.3, (level.random.nextDouble() - 0.5) * 0.1));
+        item.setDeltaMovement(item.getDeltaMovement().add((level.getRandom().nextDouble() - 0.5) * 0.1, 0.3, (level.getRandom().nextDouble() - 0.5) * 0.1));
         item.hurtMarked = true; // send the hop to clients now
         level.playSound(null, item.getX(), item.getY(), item.getZ(), ModSounds.TAR_SPIT.get(), SoundSource.BLOCKS, 0.6F, 0.7F);
     }
 
     /** Client: slow black bubbles and the odd soul wisp around an item in tar. */
     private static void bubbles(Level level, ItemEntity item) {
-        if (!TarboundConfig.CLIENT.tarSwallowParticles.get() || level.random.nextInt(4) != 0) {
+        if (!TarboundConfig.CLIENT.tarSwallowParticles.get() || level.getRandom().nextInt(4) != 0) {
             return;
         }
-        double x = item.getX() + (level.random.nextDouble() - 0.5) * 0.4;
-        double z = item.getZ() + (level.random.nextDouble() - 0.5) * 0.4;
+        double x = item.getX() + (level.getRandom().nextDouble() - 0.5) * 0.4;
+        double z = item.getZ() + (level.getRandom().nextDouble() - 0.5) * 0.4;
         double y = item.getY() + 0.1;
         level.addParticle(ParticleTypes.SQUID_INK, x, y, z, 0, 0.02, 0);
-        if (level.random.nextInt(6) == 0) {
+        if (level.getRandom().nextInt(6) == 0) {
             level.addParticle(ParticleTypes.SOUL, x, y + 0.2, z, 0, 0.03, 0);
         }
     }
@@ -129,7 +129,7 @@ public final class TarSwallow {
         if (event.getSound() == null || TarboundConfig.CLIENT.tarGulpSound.get()) {
             return;
         }
-        var id = event.getSound().getLocation();
+        var id = event.getSound().getIdentifier();
         if (id.equals(ModSounds.TAR_GULP.getId()) || id.equals(ModSounds.TAR_SPIT.getId())) {
             event.setSound(null);
         }

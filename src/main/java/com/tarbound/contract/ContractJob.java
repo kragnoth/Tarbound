@@ -1,4 +1,6 @@
 package com.tarbound.contract;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 
 import com.tarbound.registry.ModDataComponents;
 import com.tarbound.registry.ModItems;
@@ -226,8 +228,7 @@ public final class ContractJob {
         return this;
     }
 
-    public CompoundTag save(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
+    public void save(ValueOutput tag) {
         tag.putInt("id", id);
         tag.putInt("total", totalOps);
         tag.putInt("pushed", pushedOps);
@@ -237,27 +238,21 @@ public final class ContractJob {
             tag.putBoolean("to_shade", deliverToShade);
             tag.putInt("extra", extraOps);
         }
-        if (requester != null) {
-            tag.putUUID("requester", requester);
-        }
-        ItemStack carrier = new ItemStack(ModItems.SPIRIT_CONTRACT.get());
-        carrier.set(ModDataComponents.CONTRACT.get(), contract);
-        tag.put("contract", carrier.save(registries));
-        return tag;
+        tag.storeNullable("requester", net.minecraft.core.UUIDUtil.CODEC, requester);
+        tag.store("contract", ContractData.CODEC, contract);
     }
 
     @Nullable
-    public static ContractJob load(CompoundTag tag, HolderLookup.Provider registries) {
-        ItemStack carrier = ItemStack.parseOptional(registries, tag.getCompound("contract"));
-        ContractData contract = carrier.get(ModDataComponents.CONTRACT.get());
+    public static ContractJob load(ValueInput tag) {
+        ContractData contract = tag.read("contract", ContractData.CODEC).orElse(null);
         if (contract == null || !contract.isValid()) {
             return null;
         }
-        ContractJob job = new ContractJob(tag.getInt("id"), contract, tag.getInt("total"), tag.getInt("pushed"), tag.getLong("received"));
-        job.orderId = tag.getInt("order");
-        job.deliverToShade = tag.getBoolean("to_shade");
-        job.extraOps = tag.getInt("extra");
-        job.requester = tag.hasUUID("requester") ? tag.getUUID("requester") : null;
+        ContractJob job = new ContractJob(tag.getIntOr("id", 0), contract, tag.getIntOr("total", 0), tag.getIntOr("pushed", 0), tag.getLongOr("received", 0L));
+        job.orderId = tag.getIntOr("order", 0);
+        job.deliverToShade = tag.getBooleanOr("to_shade", false);
+        job.extraOps = tag.getIntOr("extra", 0);
+        job.requester = tag.read("requester", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
         return job;
     }
 }

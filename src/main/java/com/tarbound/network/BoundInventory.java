@@ -1,4 +1,8 @@
 package com.tarbound.network;
+import com.tarbound.util.Slots;
+
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +18,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * One inventory block bound to a Scrying Font.
@@ -37,9 +40,9 @@ public final class BoundInventory {
     }
 
     /** One machine slot: a handler and an index into it. */
-    public record SlotRef(IItemHandler handler, int slot) {
+    public record SlotRef(ResourceHandler<ItemResource> handler, int slot) {
         public ItemStack stack() {
-            return handler.getStackInSlot(slot);
+            return com.tarbound.util.Slots.stack(handler, slot);
         }
     }
 
@@ -49,7 +52,7 @@ public final class BoundInventory {
     private final BlockPos pos;
     private final BlockState state;
     private final Kind kind;
-    private final IItemHandler poolHandler;
+    private final ResourceHandler<ItemResource> poolHandler;
     private final List<SlotRef> slots;
     private final PoolAccess access;
     private final int priority;
@@ -62,12 +65,12 @@ public final class BoundInventory {
     /** The slots are the work surface under the machine (a depot under a spout), not the machine's own. */
     private final boolean surfaceBelow;
 
-    private BoundInventory(BlockPos pos, BlockState state, Kind kind, IItemHandler poolHandler, List<SlotRef> slots, PoolAccess access,
+    private BoundInventory(BlockPos pos, BlockState state, Kind kind, ResourceHandler<ItemResource> poolHandler, List<SlotRef> slots, PoolAccess access,
             int priority, boolean station, List<BlockEntity> owners) {
         this(pos, state, kind, poolHandler, slots, access, priority, station, owners, false);
     }
 
-    private BoundInventory(BlockPos pos, BlockState state, Kind kind, IItemHandler poolHandler, List<SlotRef> slots, PoolAccess access,
+    private BoundInventory(BlockPos pos, BlockState state, Kind kind, ResourceHandler<ItemResource> poolHandler, List<SlotRef> slots, PoolAccess access,
             int priority, boolean station, List<BlockEntity> owners, boolean surfaceBelow) {
         this.surfaceBelow = surfaceBelow;
         this.pos = pos;
@@ -139,14 +142,14 @@ public final class BoundInventory {
             PoolAccess access) {
         BlockEntity be = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
         // A machine's own GUI view where the side-less capability isn't one (Mekanism's is read-only).
-        IItemHandler all = viaReliquary ? nonEmpty(MachineAccess.items(be)) : null;
+        ResourceHandler<ItemResource> all = viaReliquary ? nonEmpty(MachineAccess.items(be)) : null;
         if (all == null) {
-            all = nonEmpty(level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, null));
+            all = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, pos, state, be, null));
         }
-        IItemHandler[] byDir = new IItemHandler[6];
+        ResourceHandler<ItemResource>[] byDir = Slots.arrayItemResource(6);
         boolean any = all != null;
         for (Direction d : Direction.values()) {
-            byDir[d.get3DDataValue()] = nonEmpty(level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, be, d));
+            byDir[d.get3DDataValue()] = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, pos, state, be, d));
             any |= byDir[d.get3DDataValue()] != null;
         }
         if (!any) {
@@ -156,22 +159,22 @@ public final class BoundInventory {
         WorldlyContainer worldly = be instanceof WorldlyContainer wc ? wc : null;
         Kind kind = viaReliquary ? Kind.MACHINE : detectKind(worldly, all, byDir);
 
-        IItemHandler pool = all;
+        ResourceHandler<ItemResource> pool = all;
         if (pool == null) {
-            IItemHandler contactHandler = contact == null ? null : byDir[contact.get3DDataValue()];
+            ResourceHandler<ItemResource> contactHandler = contact == null ? null : byDir[contact.get3DDataValue()];
             pool = contactHandler != null ? contactHandler : firstNonNull(byDir);
         }
 
         List<SlotRef> slots = new ArrayList<>();
         if (kind == Kind.MACHINE) {
             // Prefer the side-less view: every slot, the way the machine's own screen sees them.
-            List<IItemHandler> handlers = new ArrayList<>();
+            List<ResourceHandler<ItemResource>> handlers = new ArrayList<>();
             if (all != null) {
                 handlers.add(all);
             } else {
                 List<int[]> keys = new ArrayList<>();
                 for (Direction d : Direction.values()) {
-                    IItemHandler h = byDir[d.get3DDataValue()];
+                    ResourceHandler<ItemResource> h = byDir[d.get3DDataValue()];
                     if (h == null) {
                         continue;
                     }
@@ -186,8 +189,8 @@ public final class BoundInventory {
                     }
                 }
             }
-            for (IItemHandler h : handlers) {
-                for (int i = 0; i < h.getSlots(); i++) {
+            for (ResourceHandler<ItemResource> h : handlers) {
+                for (int i = 0; i < com.tarbound.util.Slots.slots(h); i++) {
                     slots.add(new SlotRef(h, i));
                 }
             }
@@ -223,16 +226,16 @@ public final class BoundInventory {
             BlockState belowState = level.getBlockState(below);
             if (belowState.is(com.tarbound.registry.ModTags.WORK_SURFACE)) {
                 BlockEntity belowBe = belowState.hasBlockEntity() ? level.getBlockEntity(below) : null;
-                IItemHandler surface = nonEmpty(level.getCapability(Capabilities.ItemHandler.BLOCK, below, belowState, belowBe, Direction.UP));
+                ResourceHandler<ItemResource> surface = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, below, belowState, belowBe, Direction.UP));
                 if (surface == null) {
-                    surface = nonEmpty(level.getCapability(Capabilities.ItemHandler.BLOCK, below, belowState, belowBe, null));
+                    surface = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, below, belowState, belowBe, null));
                 }
                 if (surface != null) {
                     if (belowBe != null) {
                         owners.add(belowBe);
                     }
                     List<SlotRef> slots = new ArrayList<>();
-                    for (int i = 0; i < surface.getSlots(); i++) {
+                    for (int i = 0; i < com.tarbound.util.Slots.slots(surface); i++) {
                         slots.add(new SlotRef(surface, i));
                     }
                     return new BoundInventory(pos.immutable(), state, Kind.MACHINE, null, List.copyOf(slots), PoolAccess.COMMUNE, 0, false,
@@ -254,8 +257,8 @@ public final class BoundInventory {
      *   <li>INPUT: anything else.</li>
      * </ul>
      */
-    public static Role roleOf(IItemHandler h, int slot) {
-        ItemStack in = h.getStackInSlot(slot);
+    public static Role roleOf(ResourceHandler<ItemResource> h, int slot) {
+        ItemStack in = com.tarbound.util.Slots.stack(h, slot);
         if (isFinishedOutput(h, slot)) {
             return Role.OUTPUT;
         }
@@ -266,11 +269,11 @@ public final class BoundInventory {
      * Whether a slot would take {@code probe}. Its validity check, and while it's empty a simulated insert as well:
      * some machines (Immersive Engineering, EnderIO) call every item valid and refuse it only at insertion.
      */
-    private static boolean takes(IItemHandler h, int slot, ItemStack probe) {
-        if (!h.isItemValid(slot, probe)) {
+    private static boolean takes(ResourceHandler<ItemResource> h, int slot, ItemStack probe) {
+        if (!com.tarbound.util.Slots.valid(h, slot, probe)) {
             return false;
         }
-        return !h.getStackInSlot(slot).isEmpty() || h.insertItem(slot, probe.copy(), true).getCount() < probe.getCount();
+        return !com.tarbound.util.Slots.stack(h, slot).isEmpty() || com.tarbound.util.Slots.insert(h, slot, probe.copy(), true).getCount() < probe.getCount();
     }
 
     private static Role roleFromProbes(boolean coal, boolean cobble, boolean empty) {
@@ -347,26 +350,26 @@ public final class BoundInventory {
      * as invalid, but won't give it up, so it isn't drained). Input slots take more of what they hold, or won't let
      * it go, so they're never drained.
      */
-    public static boolean isFinishedOutput(IItemHandler h, int slot) {
-        ItemStack in = h.getStackInSlot(slot);
+    public static boolean isFinishedOutput(ResourceHandler<ItemResource> h, int slot) {
+        ItemStack in = com.tarbound.util.Slots.stack(h, slot);
         if (in.isEmpty()) {
             return false;
         }
-        int limit = Math.min(h.getSlotLimit(slot), in.getMaxStackSize());
+        int limit = Math.min(com.tarbound.util.Slots.limit(h, slot), in.getMaxStackSize());
         boolean refuses = in.getCount() < limit
-                ? h.insertItem(slot, in.copyWithCount(1), true).getCount() >= 1
-                : !h.isItemValid(slot, in);
-        return refuses && !h.extractItem(slot, 1, true).isEmpty();
+                ? com.tarbound.util.Slots.insert(h, slot, in.copyWithCount(1), true).getCount() >= 1
+                : !com.tarbound.util.Slots.valid(h, slot, in);
+        return refuses && !com.tarbound.util.Slots.extract(h, slot, 1, true).isEmpty();
     }
 
     @Nullable
-    private static IItemHandler nonEmpty(@Nullable IItemHandler h) {
-        return h != null && h.getSlots() > 0 ? h : null;
+    private static ResourceHandler<ItemResource> nonEmpty(@Nullable ResourceHandler<ItemResource> h) {
+        return h != null && com.tarbound.util.Slots.slots(h) > 0 ? h : null;
     }
 
     @Nullable
-    private static IItemHandler firstNonNull(IItemHandler[] handlers) {
-        for (IItemHandler h : handlers) {
+    private static ResourceHandler<ItemResource> firstNonNull(ResourceHandler<ItemResource>[] handlers) {
+        for (ResourceHandler<ItemResource> h : handlers) {
             if (h != null) {
                 return h;
             }
@@ -378,7 +381,7 @@ public final class BoundInventory {
      * Storage if every side reaches the same slots. Exact for vanilla-style sided containers; a
      * heuristic (same slot count on all six sides) for capability-only blocks.
      */
-    private static Kind detectKind(@Nullable WorldlyContainer worldly, @Nullable IItemHandler all, IItemHandler[] byDir) {
+    private static Kind detectKind(@Nullable WorldlyContainer worldly, @Nullable ResourceHandler<ItemResource> all, ResourceHandler<ItemResource>[] byDir) {
         if (worldly != null) {
             int size = worldly.getContainerSize();
             for (Direction d : Direction.values()) {
@@ -389,17 +392,17 @@ public final class BoundInventory {
             return Kind.STORAGE;
         }
         int count = -1;
-        for (IItemHandler h : byDir) {
+        for (ResourceHandler<ItemResource> h : byDir) {
             if (h == null) {
                 return Kind.MACHINE;
             }
             if (count == -1) {
-                count = h.getSlots();
-            } else if (h.getSlots() != count) {
+                count = com.tarbound.util.Slots.slots(h);
+            } else if (com.tarbound.util.Slots.slots(h) != count) {
                 return Kind.MACHINE;
             }
         }
-        if (all != null && all.getSlots() != count) {
+        if (all != null && com.tarbound.util.Slots.slots(all) != count) {
             return Kind.MACHINE;
         }
         return Kind.STORAGE;
@@ -411,21 +414,21 @@ public final class BoundInventory {
         return slots;
     }
 
-    private static boolean sameView(IItemHandler a, @Nullable int[] aKey, IItemHandler b, @Nullable int[] bKey) {
+    private static boolean sameView(ResourceHandler<ItemResource> a, @Nullable int[] aKey, ResourceHandler<ItemResource> b, @Nullable int[] bKey) {
         if (aKey != null && bKey != null) {
             return Arrays.equals(aKey, bKey);
         }
         if (a == b || a.equals(b)) {
             return true;
         }
-        int n = a.getSlots();
-        if (n != b.getSlots()) {
+        int n = com.tarbound.util.Slots.slots(a);
+        if (n != com.tarbound.util.Slots.slots(b)) {
             return false;
         }
         boolean sawItem = false;
         for (int i = 0; i < n; i++) {
-            ItemStack sa = a.getStackInSlot(i);
-            if (sa != b.getStackInSlot(i)) {
+            ItemStack sa = com.tarbound.util.Slots.stack(a, i);
+            if (sa != com.tarbound.util.Slots.stack(b, i)) {
                 return false;
             }
             sawItem |= !sa.isEmpty();
@@ -456,7 +459,7 @@ public final class BoundInventory {
     }
 
     /** Storage only: the handler the pool reads and writes. */
-    public IItemHandler poolHandler() {
+    public ResourceHandler<ItemResource> poolHandler() {
         return poolHandler;
     }
 

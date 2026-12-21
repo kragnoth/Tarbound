@@ -7,15 +7,9 @@
     "P P"
   ],
   "key": {
-    "C": {
-      "tag": "minecraft:candles"
-    },
-    "P": {
-      "item": "tarbound:tar_soaked_planks"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    }
+    "C": "#minecraft:candles",
+    "P": "tarbound:tar_soaked_planks",
+    "I": "minecraft:iron_ingot"
   },
   "result": {
     "id": "tarbound:votive_rack",

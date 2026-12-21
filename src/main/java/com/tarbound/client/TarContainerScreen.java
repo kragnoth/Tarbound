@@ -1,6 +1,6 @@
 package com.tarbound.client;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,20 +21,19 @@ public abstract class TarContainerScreen<M extends AbstractContainerMenu> extend
     protected static final int C_SPIRIT = 0xFF7FE6F0;
 
     protected TarContainerScreen(M menu, Inventory inventory, Component title, int width, int height) {
-        super(menu, inventory, title);
-        this.imageWidth = width;
-        this.imageHeight = height;
+        super(menu, inventory, title, width, height);
         this.inventoryLabelY = height - 94;
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        renderTooltip(g, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        extractTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractBackground(g, mouseX, mouseY, partialTick); // 26.1: the dimmed world behind the GUI
         int x = leftPos;
         int y = topPos;
         g.fill(x + 1, y, x + imageWidth - 1, y + imageHeight, C_OUTLINE);
@@ -58,15 +57,15 @@ public abstract class TarContainerScreen<M extends AbstractContainerMenu> extend
     }
 
     /** Hook for subclasses: drawn after the panel and slot wells, before items. */
-    protected void renderExtras(GuiGraphics g, int mouseX, int mouseY) {}
+    protected void renderExtras(GuiGraphicsExtractor g, int mouseX, int mouseY) {}
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, C_TEXT, false);
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, title, titleLabelX, titleLabelY, C_TEXT, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, C_TEXT_DIM, false);
     }
 
-    protected static void inset(GuiGraphics g, int x, int y, int w, int h) {
+    protected static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, C_SLOT);
         g.fill(x, y, x + w - 1, y + 1, C_SLOT_LO);
         g.fill(x, y, x + 1, y + h - 1, C_SLOT_LO);

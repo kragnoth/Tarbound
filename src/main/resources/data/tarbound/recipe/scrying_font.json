@@ -7,10 +7,13 @@
     "III"
   ],
   "key": {
-    "I": { "item": "minecraft:iron_ingot" },
-    "N": { "item": "minecraft:note_block" },
-    "A": { "item": "minecraft:amethyst_shard" },
-    "T": { "item": "tarbound:tar_bucket" }
+    "I": "minecraft:iron_ingot",
+    "N": "minecraft:note_block",
+    "A": "minecraft:amethyst_shard",
+    "T": "tarbound:tar_bucket"
   },
-  "result": { "id": "tarbound:scrying_font", "count": 1 }
+  "result": {
+    "id": "tarbound:scrying_font",
+    "count": 1
+  }
 }

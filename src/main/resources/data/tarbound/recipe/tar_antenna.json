@@ -7,21 +7,11 @@
     "IBI"
   ],
   "key": {
-    "R": {
-      "item": "minecraft:lightning_rod"
-    },
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "B": {
-      "item": "minecraft:polished_blackstone"
-    },
-    "W": {
-      "item": "tarbound:weakened_soul"
-    }
+    "R": "minecraft:lightning_rod",
+    "A": "minecraft:amethyst_shard",
+    "I": "minecraft:iron_ingot",
+    "B": "minecraft:polished_blackstone",
+    "W": "tarbound:weakened_soul"
   },
   "result": {
     "id": "tarbound:tar_antenna",

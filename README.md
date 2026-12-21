@@ -1,10 +1,27 @@
 # Tarbound
 
-Low-tech storage and autocrafting for **NeoForge 1.21.1**. Pour tar, tune a haunted radio, and let bound spirits run your machines.
+Low-tech storage and autocrafting for **NeoForge 26.1.2** (this branch; the 1.21.1 version is on `main`). Pour tar, tune a haunted radio, and let bound spirits run your machines.
 
 By Kragnoth. MIT licensed (see `LICENSE`).
 
 ---
+
+## This branch: 26.1.2
+
+A native 26.1.2 port of 0.67.0: the NeoForge transfer API instead of item / fluid handlers, `ValueOutput` /
+`ValueInput` saves, render states, 26.1 recipe access. It is the same code that runs inside the Slagworks mod (tested in
+game there on 2026-12-20, everything below the "Create" notes), split back out as its own mod. What changed from 1.21.1:
+
+- **Worlds from 1.21.1 don't carry over** (block entities save in a new format).
+- **Not in this version:** EMI (JEI only for now; REI still isn't supported), the Create Mechanical Crafter grid, the
+  Mekanism inventory hook (Mekanism machines go through their normal item and fluid access), the GameTest.
+- **Create:** there is no official Create for 26.1.2 yet. The Create recipes (plant wax, Weakened Souls) only load when a
+  mod with the id `create` is present, and the Create blocks in the tags are optional. Ponder is its own optional
+  library on 26.1.2 (`ponder` + `catnip`), so the scenes work without Create. Tarbound works around three bugs in
+  Ponder 1.0.52+mc26.1.2 (`compat/ponder/PonderCompat`).
+- Mentions of EMI, Create crafters and Mekanism below describe the 1.21.1 version.
+
+Build: Java 25, `./gradlew build`. Dev runs add Jade, JEI and Ponder (`dev_jade`, `dev_recipe_viewer`, `dev_ponder`).
 
 ## Quick start
 

@@ -26,7 +26,7 @@ public final class NetworkChanges {
 
     /** Something a network in this world might hold has changed. */
     public static void mark(Level level) {
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             COUNTS.computeIfAbsent(level.dimension(), k -> new long[1])[0]++;
         }
     }
@@ -42,7 +42,7 @@ public final class NetworkChanges {
      * Reliquary, an antenna or a radio. Skipped entirely in worlds without a loaded radio.
      */
     public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
-        if (!(event.getLevel() instanceof Level level) || level.isClientSide || !RadioRegistry.any(level)) {
+        if (!(event.getLevel() instanceof Level level) || level.isClientSide() || !RadioRegistry.any(level)) {
             return;
         }
         BlockPos pos = event.getPos();
