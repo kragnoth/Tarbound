@@ -40,7 +40,7 @@ None of these are required.
 - NeoForge 26.1.2 (26.1.2.130 or newer). Needed on both client and server.
 - Orders plan their own sub-crafts: missing ingredients are made first by your other contracts, while a Shade (a floating ghost head) holds the order's stuff so nothing else takes it.
 - Almost everything is adjustable in the server config, including turning the candle costs off completely.
-- This is an alpha for 26.1.2. Worlds from the 1.21.1 version don't carry over.
+- Worlds from the 1.21.1 version don't carry over.
 - Tar seeps form in swamps, badlands and deserts. Tar spreads like lava, poisons mobs (never players), and mobs that die in it feed your radio.
 - The Ossuary: every Reliquary's contracts on one screen, from anywhere.
 - Abandoned researchers' cabins hide in forests, with old antennas, loot and field notes.
