@@ -1,6 +1,7 @@
 {
   "pack": {
-    "pack_format": 34,
+    "min_format": 84,
+    "max_format": 84,
     "description": "Tarbound: Classic Cubes - square radio, simple blocks, flatter items"
   }
 }

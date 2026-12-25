@@ -101,6 +101,13 @@ start with the Tarbound source path matter. Stubs for DFU (`Codec`, `RecordCodec
 and 6-field groups) live in `compile-kit/stubs`; extend them when a new API is missing.
 
 ## Recent releases (newest first; full list in git log)
+- **0.67.1-alpha+mc26.1.2** (26.1.2 branch): playtests back as their own source set (`src/gametest`, 31 tests, registered
+  with `RegisterGameTestsEvent`; never in the jar). 26.1 counts test positions from the template's bottom layer, so the
+  playground has a three-block floor (y 0-2). `util/SameSlots` replaces the "same ItemStack object" dedupe, which can't
+  work on the transfer API (stacks are built per read): it takes one item in a rolled-back transaction and sees what
+  else changes. `PonderCompat` / `CatnipArgumentTypes` register with `EventPriority.LOWEST` and only if nobody else did.
+  Checked with the built jar: server playtests and a client joining a world, alone, with JEI + Jade + Ponder, with
+  creating-minamalism (mod id `create`), and with Slagworks (`dayOneRecipes` fails there: same recipe in both mods).
 - **0.67.0-alpha**: the Steward (`entity/Steward`, stationary PathfinderMob, MISC category, invulnerable except creative
   players and bypass-invulnerability damage). Implements `OrderVessel`, so multi-step crafts run as an order it holds
   itself (`CraftOrder.vesselEntity` = its UUID; the font finds it with `ServerLevel.getEntity` and waits for

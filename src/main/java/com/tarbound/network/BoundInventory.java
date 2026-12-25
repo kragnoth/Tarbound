@@ -418,22 +418,7 @@ public final class BoundInventory {
         if (aKey != null && bKey != null) {
             return Arrays.equals(aKey, bKey);
         }
-        if (a == b || a.equals(b)) {
-            return true;
-        }
-        int n = com.tarbound.util.Slots.slots(a);
-        if (n != com.tarbound.util.Slots.slots(b)) {
-            return false;
-        }
-        boolean sawItem = false;
-        for (int i = 0; i < n; i++) {
-            ItemStack sa = com.tarbound.util.Slots.stack(a, i);
-            if (sa != com.tarbound.util.Slots.stack(b, i)) {
-                return false;
-            }
-            sawItem |= !sa.isEmpty();
-        }
-        return sawItem;
+        return com.tarbound.util.SameSlots.same(a, b);
     }
 
     public BlockPos pos() {

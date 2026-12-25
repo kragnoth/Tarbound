@@ -21,13 +21,34 @@ public final class PonderCompat {
      * Ponder 1.0.52+mc26.1.2 registers its scene renderer (a picture-in-picture renderer) through Catnip in client
      * setup, but NeoForge gathers those renderers when the game renderer is built, before client setup runs. So the
      * Ponder screen opens with an empty scene. Register it here, on the mod bus at construction time, unless Catnip
-     * already has it (Ponder fixed).
+     * already has it (Ponder fixed) or another mod with the same workaround got there first (creating-minamalism,
+     * Slagworks): NeoForge crashes at startup when a renderer is registered twice. Listen with the lowest priority, so
+     * every other mod has had its turn.
      */
     public static void registerPictureInPicture(net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent event) {
         Class<net.createmod.ponder.impl.client.gui.PonderSceneRenderState> state =
                 net.createmod.ponder.impl.client.gui.PonderSceneRenderState.class;
-        if (!net.createmod.catnip.impl.neoforge.service.NeoForgeClientHooksHelper.PIP_RENDERERS.containsKey(state)) {
+        if (!net.createmod.catnip.impl.neoforge.service.NeoForgeClientHooksHelper.PIP_RENDERERS.containsKey(state)
+                && !registered(event, state)) {
             event.register(state, net.createmod.ponder.impl.client.gui.PonderSceneRenderer::new);
+        }
+    }
+
+    /** Whether a mod has already registered a renderer for {@code state} (the event only lets you add). */
+    private static boolean registered(net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent event, Class<?> state) {
+        try {
+            java.lang.reflect.Field renderers = event.getClass().getDeclaredField("renderers");
+            renderers.setAccessible(true);
+            for (Object r : (java.util.List<?>) renderers.get(event)) {
+                if (((net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<?>) r).stateClass() == state) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LogUtils.getLogger().warn("Could not check who draws Ponder scenes", e);
+            // the mods known to register it themselves
+            return net.neoforged.fml.ModList.get().isLoaded("create") || net.neoforged.fml.ModList.get().isLoaded("slagworks");
         }
     }
 

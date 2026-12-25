@@ -390,26 +390,17 @@ public final class TarNetwork {
         List<FluidStore> bySize = new ArrayList<>(tanks);
         bySize.sort(Comparator.comparingInt((FluidStore t) -> com.tarbound.util.Slots.tanks(t.handler())).reversed());
         Map<ResourceHandler<FluidResource>, FluidStore> kept = new IdentityHashMap<>();
-        Set<FluidStack> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<FluidStore> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
         for (FluidStore t : bySize) {
             if (kept.containsKey(t.handler())) {
                 dropped.add(t);
                 continue;
             }
-            List<FluidStack> stacks = new ArrayList<>();
-            for (int i = 0; i < com.tarbound.util.Slots.tanks(t.handler()); i++) {
-                FluidStack f = com.tarbound.util.Slots.fluid(t.handler(), i);
-                if (!f.isEmpty()) {
-                    stacks.add(f);
-                }
-            }
-            if (!stacks.isEmpty() && seen.containsAll(stacks)) {
-                dropped.add(t);
-                continue;
-            }
             kept.put(t.handler(), t);
-            seen.addAll(stacks);
+        }
+        List<FluidStore> distinct = bySize.stream().filter(t -> !dropped.contains(t)).toList();
+        for (int i : com.tarbound.util.SameSlots.repeats(distinct.stream().map(FluidStore::handler).toList())) {
+            dropped.add(distinct.get(i));
         }
         if (dropped.isEmpty()) {
             return tanks;
@@ -430,9 +421,9 @@ public final class TarNetwork {
      *   <li><b>Same handler object.</b> Create's item vault (and most multiblocks, and Sophisticated
      *       Storage's I/O block) hand every part the controller's own handler. The copy is dropped and
      *       the kept one takes the stricter access of the two.</li>
-     *   <li><b>Same stacks.</b> A view whose non-empty stacks are all stack objects some other storage
-     *       already returned (a member barrel behind its controller, or a per-side wrapper). Larger
-     *       handlers are checked first, so the aggregate is the one kept.</li>
+     *   <li><b>Same slots.</b> A view whose filled slots are all slots some other storage already shows (a
+     *       member barrel behind its controller, or a per-side wrapper), see
+     *       {@link com.tarbound.util.SameSlots}. Larger handlers go first, so the aggregate is the one kept.</li>
      * </ol>
      * Machines are left alone, and the rest keep their nearest-first order.
      */
@@ -450,7 +441,6 @@ public final class TarNetwork {
         bySize.sort(Comparator.comparingInt((BoundInventory b) -> com.tarbound.util.Slots.slots(b.poolHandler())).reversed());
 
         Map<ResourceHandler<ItemResource>, BoundInventory> kept = new IdentityHashMap<>();
-        Set<ItemStack> seenStacks = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<BoundInventory> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
         Map<BoundInventory, BoundInventory> replaced = new IdentityHashMap<>();
         for (BoundInventory b : bySize) {
@@ -471,19 +461,12 @@ public final class TarNetwork {
                 }
                 continue;
             }
-            List<ItemStack> stacks = new ArrayList<>();
-            for (int slot = 0, n = com.tarbound.util.Slots.slots(h); slot < n; slot++) {
-                ItemStack s = com.tarbound.util.Slots.stack(h, slot);
-                if (!s.isEmpty()) {
-                    stacks.add(s);
-                }
-            }
-            if (!stacks.isEmpty() && seenStacks.containsAll(stacks)) {
-                dropped.add(b); // 2. Every stack it shows, another storage already showed.
-                continue;
-            }
             kept.put(h, b);
-            seenStacks.addAll(stacks);
+        }
+        // 2. Everything it shows, another storage already shows.
+        List<BoundInventory> distinct = bySize.stream().filter(b -> !dropped.contains(b)).toList();
+        for (int i : com.tarbound.util.SameSlots.repeats(distinct.stream().map(BoundInventory::poolHandler).toList())) {
+            dropped.add(distinct.get(i));
         }
         if (dropped.isEmpty() && replaced.isEmpty()) {
             return bound;
@@ -549,7 +532,7 @@ public final class TarNetwork {
      */
     private static void seedTar(Level level, BlockPos centre, int r, LongSet tar, ArrayDeque<BlockPos> queue) {
         int x0 = centre.getX() - r, x1 = centre.getX() + r;
-        int y0 = Math.max(level.getMinY(), centre.getY() - r), y1 = Math.min(level.getMaxY() - 1, centre.getY() + r);
+        int y0 = Math.max(level.getMinY(), centre.getY() - r), y1 = Math.min(level.getMaxY(), centre.getY() + r);
         int z0 = centre.getZ() - r, z1 = centre.getZ() + r;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int cx = SectionPos.blockToSectionCoord(x0); cx <= SectionPos.blockToSectionCoord(x1); cx++) {

@@ -36,7 +36,7 @@ public final class TarboundClient {
         modBus.addListener(TarboundClient::clientSetup);
         if (ModList.get().isLoaded("ponder")) { // PonderCompat only loads with Ponder present
             modBus.addListener(com.tarbound.compat.ponder.PonderCompat::loadComplete);
-            modBus.addListener(com.tarbound.compat.ponder.PonderCompat::registerPictureInPicture);
+            modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.tarbound.compat.ponder.PonderCompat::registerPictureInPicture);
         }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RecipesReceivedEvent e) ->
                 ClientRecipes.set(e.getRecipeMap()));

@@ -441,7 +441,7 @@ public final class TarboundScenes {
                 .placeNearTarget();
         scene.idle(80);
         scene.overlay().showText(80)
-                .text("With the lectern open, find a recipe in JEI or EMI and press + to lay it out (or drag items in), then press Write. The contract appears in the right slot")
+                .text("With the lectern open, find a recipe in JEI and press + to lay it out (or drag items in), then press Write. The contract appears in the right slot")
                 .pointAt(util.vector().topOf(lectern))
                 .placeNearTarget()
                 .attachKeyFrame();

@@ -13,11 +13,22 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// The headless playtests and their template: on the dev runs, never in the jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 repositories {
     maven {
         name = 'BlameJared (JEI)'
         url = 'https://maven.blamejared.com/'
-        content { includeGroup 'mezz.jei' }
+        content {
+            includeGroup 'mezz.jei'
+            includeGroup 'net.mezzdev.config'
+        }
     }
     maven {
         name = 'Modrinth (Jade)'
@@ -30,6 +41,7 @@ repositories {
         content {
             includeGroup 'net.createmod.ponder'
             includeGroup 'net.createmod.catnip'
+            includeGroup 'dev.engine-room.flywheel'
         }
     }
 }
@@ -56,11 +68,14 @@ dependencies {
     if (project.dev_ponder == 'true') {
         localRuntime "net.createmod.catnip:catnip-neoforge:${catnip_version}"
         localRuntime "net.createmod.ponder:ponder-neoforge:${ponder_version}"
+        // the 1.0.6 build Catnip asks for crashes on its first visual; 1.0.7 fixes it
+        localRuntime "dev.engine-room.flywheel:flywheel-neoforge:${flywheel_version}"
     }
 }
 
 neoForge {
     version = project.neo_version
+    addModdingDependenciesTo(sourceSets.gametest)
 
     runs {
         client {
@@ -86,6 +101,7 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            sourceSet(sourceSets.gametest)
         }
     }
 }
@@ -117,5 +133,4 @@ tasks.withType(JavaCompile).configureEach {
 // Ship the license inside the jar.
 jar {
     from("LICENSE")
-    // The headless playtests and their template are for dev runs only.
 }

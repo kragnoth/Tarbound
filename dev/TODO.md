@@ -1,5 +1,10 @@
 # Tarbound: saved for later
 
+## 0.67.1-alpha+mc26.1.2: first 26.1.2 release (2026-12-24) - test in game
+- Headless: 31/31 alone and with creating-minamalism; clients join a world in every setup.
+- Not seen yet (no one at the screen): Ponder scenes and the tag icon, the screens, JEI + and drag, Jade tooltips,
+  Classic Cubes, multiplayer.
+
 ## 0.67.0-alpha: the Steward (2026-10-28) - test in game
 - Headless: 30/30 (keeps 10 sticks and tops them up after 6 are taken; watches a furnace -> stonecutter order itself
   with no Shade; picked up with list and tuning; can't be hurt). Also: composter playtest given 128 seeds (it was flaky).

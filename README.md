@@ -14,12 +14,14 @@ game there on 2026-12-20, everything below the "Create" notes), split back out a
 
 - **Worlds from 1.21.1 don't carry over** (block entities save in a new format).
 - **Not in this version:** EMI (JEI only for now; REI still isn't supported), the Create Mechanical Crafter grid, the
-  Mekanism inventory hook (Mekanism machines go through their normal item and fluid access), the GameTest.
+  Mekanism inventory hook (Mekanism machines go through their normal item and fluid access).
 - **Create:** there is no official Create for 26.1.2 yet. The Create recipes (plant wax, Weakened Souls) only load when a
   mod with the id `create` is present, and the Create blocks in the tags are optional. Ponder is its own optional
-  library on 26.1.2 (`ponder` + `catnip`), so the scenes work without Create. Tarbound works around three bugs in
-  Ponder 1.0.52+mc26.1.2 (`compat/ponder/PonderCompat`).
-- Mentions of EMI, Create crafters and Mekanism below describe the 1.21.1 version.
+  library on 26.1.2 (`ponder` + `catnip`), so the scenes work without Create. Tarbound works around four bugs in
+  Ponder / Catnip 1.0.52+mc26.1.2 (`compat/ponder/PonderCompat`, `CatnipArgumentTypes`), and leaves each one alone
+  if another mod already fixed it.
+- **Slagworks** already has Tarbound built in. The two load together, but you get two copies of everything and shared
+  recipes give Slagworks' items, so use one or the other.
 
 Build: Java 25, `./gradlew build`. Dev runs add Jade, JEI and Ponder (`dev_jade`, `dev_recipe_viewer`, `dev_ponder`).
 
@@ -31,7 +33,7 @@ Build: Java 25, `./gradlew build`. Dev runs add Jade, JEI and Ponder (`dev_jade`
 4. Put a crafting table next to the tar to unlock the radio's crafting grid.
 5. Feed the radio a few **candles** so its spirits can run your machines later.
 
-Got Create installed? Hold **W** over the radio and Ponder will walk you through the rest.
+Got Ponder installed? Hold **W** over the radio and Ponder will walk you through the rest.
 
 ---
 
@@ -120,7 +122,7 @@ Tarbound has its own advancement tab that walks you through the mod: from your f
 | Search box | Type | Search by name. Start with `@` to search by mod. Right-click to clear. |
 | Sort button | Click | Sort by count, name or mod |
 | ◆ button | Click | Show craftable items first |
-| ⇄ button | Click | Keep the search box in sync with JEI or EMI (only shows if you have one) |
+| ⇄ button | Click | Keep the search box in sync with JEI (only shows if you have it) |
 | View button (left of the grid) | Click | Show items, fluids, or both |
 | Candle button | Click | Let the radio burn candles from storage when it runs low |
 
@@ -144,7 +146,7 @@ Break it and place it again in the same dimension. It keeps its candles, and eve
 
 
 ### Searching
-The search box understands the recipe viewers' prefixes. With JEI installed, JEI itself decides what matches (keep the ⇄ sync on), so it works exactly like JEI's box: `@mod`, `#tooltip`, `$tag`, `^color`, `&id`, `-` to exclude, `|` for "or". Without JEI the radio does the same itself; with only EMI installed, `#` means tag and `$` tooltip, as in EMI.
+The search box understands the recipe viewers' prefixes. With JEI installed, JEI itself decides what matches (keep the ⇄ sync on), so it works exactly like JEI's box: `@mod`, `#tooltip`, `$tag`, `^color`, `&id`, `-` to exclude, `|` for "or". Without JEI the radio does the same itself.
 ## Antennas
 
 Antennas let the radio reach storage where running tar is a pain.
@@ -222,10 +224,8 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 
 **Create crushing wheels:** put the Reliquary on a chute above the wheels, and route what comes out the bottom into storage. The millstone works with a Reliquary directly on top.
 
-**Create Mechanical Crafters:** build the grid the normal Create way (crafters facing the same way, pointing into each other, turning), put a tuned Reliquary on any one crafter, and give it a contract written from the mechanical crafting recipe in JEI/EMI. Tarbound finds a spot on the grid where the recipe's pattern fits, puts one item in each crafter it needs (gaps in the pattern can sit over empty crafters; it starts the grid itself), and Create crafts it. Mirrored spots are only used when the recipe allows them. The result comes out of the last crafter the usual Create way, so put a chest the radio sees (over the tar, or on an antenna) or a belt in front of it. A job that can't load says why when you hover it: the grid isn't turning, is still busy, has no spot big enough for the pattern, or the crafters aren't one connected grid. Big patterns fit in one contract: when a recipe has more than 9 cells (a crushing wheel has 21), the lectern folds them into one input per ingredient with a count (16 andesite, 4 planks, 1 stone) and the Reliquary lays them back out cell by cell. A pattern with more than 9 *different* ingredients can't be written; JEI/EMI says so.
-
 **Tech mods:** the Reliquary works a machine the way its own screen does, whatever the machine's side settings say. Finished outputs (and fluid outputs a contract makes) drain back to storage.
-- **Mekanism** (and addons built on its inventory API): full slot and fluid tank access. Chemical tanks (gases, slurries) aren't moved.
+- **Mekanism:** works through its normal item and fluid access, so its side settings count. Chemical tanks (gases, slurries) aren't moved.
 - **EnderIO, Oritech:** put the Reliquary on any face of the machine (or any block of an Oritech multiblock).
 - **Immersive Engineering:** for the coke oven, alloy kiln and blast furnaces, any block of the multiblock will do. Machines that process items in place (metal press, crusher, sawmill, arc furnace and so on) take the Reliquary on their input block. They push what they make out of their output face, so put storage touching the tar (or a Transient Antenna) there. Leave the mold in the metal press.
 - **Modern Dynamics:** a Machine Extender between the Reliquary and the machine passes everything through. Modern Dynamics, Mekanism, EnderIO and Pipez pipes never join the pool.
@@ -282,10 +282,10 @@ A **Spirit Contract** is a note for a spirit: "put these in, this comes out". It
 Need the same contract twice? Put a written contract and some blank ones in a crafting grid: each blank becomes a copy, and the original comes back.
 
 1. **Write it:** put blank contracts in the Scribing Lectern's left slot. Lay the recipe out in the ghost slots (nothing real goes in them), then press **Write**; the written contract pops out on the right.
-   - **Building a chain:** with JEI or EMI, hover any ghost ingredient (or the crafting result) and press R for its recipes or U for its uses. Press + to lay that recipe out, write it, then press **↶** (top right) to go back to the recipe you came from. A small corner mark on each ingredient shows whether a contract you carry already makes it (green) or not yet (amber).
+   - **Building a chain:** with JEI, hover any ghost ingredient (or the crafting result) and press R for its recipes or U for its uses. Press + to lay that recipe out, write it, then press **↶** (top right) to go back to the recipe you came from. A small corner mark on each ingredient shows whether a contract you carry already makes it (green) or not yet (amber).
    - Ingredients a recipe hands back after every craft (a Blood Orb in a rune recipe) are counted once, not per craft. The lectern asks the recipe itself when it writes a crafting contract.
    - **Crafting** mode is a 3x3 grid with its result shown (for crafting stations); **Machine** mode has 9 inputs and 6 outputs, items or fluids, for any machine. The button on the left switches.
-   - Fill it by pressing **+** on a recipe in JEI or EMI (it picks the mode for you), by dragging items and fluids from JEI/EMI onto the slots, or by clicking a slot with an item on your cursor (shift-click with a bucket or tank for its fluid). Scroll on a machine slot to change the amount (shift for bigger steps); right-click clears a slot.
+   - Fill it by pressing **+** on a recipe in JEI (it picks the mode for you), by dragging items and fluids from JEI onto the slots, or by clicking a slot with an item on your cursor (shift-click with a bucket or tank for its fluid). Scroll on a machine slot to change the amount (shift for bigger steps); right-click clears a slot.
    - **Subs: On / Off** decides how strict the contract is. On, an input may be anything its recipe accepts (any planks, any log; a small cyan mark shows an input that has substitutes). Off, it takes only the exact items laid out, and crafting stations keep to them too.
 2. **Hand it over:** right-click a Reliquary and drop the contract in one of its open slots (feed it candles to open more, up to 18). Put the same contract in several Reliquaries and they share the work.
 3. **Order:** in the radio, anything you can make has a cyan corner mark. Click a dimmed item to order it, or Ctrl-click (or middle-click) something you already have. Pick an amount and hit **Start**.
@@ -310,14 +310,14 @@ Some machines keep part of a recipe: AE2's inscriber keeps its press. Items in t
 ### Crafting stations
 Put a tuned Reliquary on a **crafting table** and give it a contract written from a crafting recipe. It crafts straight from storage, with no inventory of its own. Add more stations with the same contract and the job is split between them. If storage is full, the station waits instead of dropping items.
 
-- **Stonecutter stations:** a tuned Reliquary on a **stonecutter** cuts straight from storage too. Give it any one-input contract a stonecutting recipe makes (write it at the lectern from the stonecutter's recipe in JEI/EMI: stone to 2 slabs, stone to bricks). Orders use it like any machine. Block tag `tarbound:cutting_stations`.
+- **Stonecutter stations:** a tuned Reliquary on a **stonecutter** cuts straight from storage too. Give it any one-input contract a stonecutting recipe makes (write it at the lectern from the stonecutter's recipe in JEI: stone to 2 slabs, stone to bricks). Orders use it like any machine. Block tag `tarbound:cutting_stations`.
 - **Composter stations:** a tuned Reliquary on a **composter** feeds it junk from storage, one item at a time with the composter's usual chance, and puts the bone meal back in storage. With no contract it takes anything in the item tag `tarbound:compost_fodder` (seeds, saplings, leaves, grass, kelp, vines...); give it standing contracts to pick your own tags instead. Each item costs the standing-contract Spirit (1). Block tag `tarbound:composting_stations`.
 - **What a job is waiting for:** hover a job in the radio's jobs tab. A job short of an input says which one and how many it needs for its next operation, and either names the job that's making it or says nothing here makes it. A machine that refused a load gives its reason ("the Basin won't take...").
 
 ### Stewards
 A **Steward** keeps things in stock, the way an AE2 level emitter and crafting card would, or a Refined Storage requester. Shift-right-click a Scrying Font with it to tune it, right-click a block to set it down (it faces you), then right-click it for its list.
 
-- **The list:** up to 18 items, each with how many to keep in storage. Put an item on it by clicking something the radio can make (the list at the bottom, with a search box), clicking an empty row with an item on your cursor, shift-clicking an item in your inventory, or dragging one from JEI or EMI. Select a row and type an amount, use the -64 to +64 buttons (shift for ten times as much), or scroll over the row. Right-click a row to take it off.
+- **The list:** up to 18 items, each with how many to keep in storage. Put an item on it by clicking something the radio can make (the list at the bottom, with a search box), clicking an empty row with an item on your cursor, shift-clicking an item in your inventory, or dragging one from JEI. Select a row and type an amount, use the -64 to +64 buttons (shift for ten times as much), or scroll over the row. Right-click a row to take it off.
 - **What it does:** every second it counts what storage has of each item. When one is under its amount, it asks the radio's contracts for the difference (as much as storage has the ingredients for; the rest next time). A one-step craft becomes an ordinary job. A craft with sub-crafts becomes an order the Steward watches itself, holding its stock the way a Shade does, so it needs no Shade (it can watch an order as big as a rank 5 Shade can) but it watches one such order at a time. It starts one thing per second, never doubles up on something a job is already making (yours or its own), and uses the radio's usual job slots.
 - **The line under each row** says what it's doing: green stocked, cyan being made, amber waiting (no free job slot, or already watching an order), red stuck (storage is short, no contract makes it, or it's too big to plan). Hover a row for the words and the count.
 - It never moves and takes no harm (only a creative player or `/kill`; `/kill` drops it as an item). Tar doesn't hurt it. Shift-right-click it with an empty hand to pick it up; its list and tuning come along. Picking it up mid-order cancels the order and gives the stock back to storage.
@@ -341,8 +341,8 @@ Shift-right-click your radio with the board to tune it, then right-click anywher
 ## Works with (all optional)
 
 - **Crafting Tweaks:** rotate and balance buttons next to the radio's crafting grid (and its hotkeys). Its clear button is turned off; the radio's own × clears the grid into storage. Set up by `craftingtweaks/grids/tarbound.json`, no code.
-- **JEI / EMI:** fill the crafting grid or a machine from a recipe, write contracts, R/U lookups on pool items, and search sync.
-- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, item vault support, and Ponder scenes for everything.
+- **JEI:** fill the crafting grid or a machine from a recipe, write contracts, R/U lookups on pool items, and search sync.
+- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, and item vault support.
 - **Ponder:** hold W over the radio for the full tutorial, or over any other Tarbound item for its part. All scenes are also under "Tarbound" in the Ponder index.
 - **Jade:** shows what a radio has bound, its Spirit and jobs, what a Reliquary is tuned to, and whether an antenna is in range.
 
@@ -405,11 +405,10 @@ If loading machines, fluids or Transient Antennas misbehave, an op can run **`/t
 
 ## For developers
 
-- **Build:** `./gradlew build`. The jar lands in `build/libs/`. If TerraformersMC's maven (EMI) is unreachable, add `-Pemi_from_modrinth=true` to take EMI from Modrinth's maven instead.
-- **Playtests:** `./gradlew runGameTestServer` boots a headless server and plays through the mod: 20 game tests in `com.tarbound.gametest` build little bases (tar, chests, the radio, tuned Reliquaries on vanilla furnaces and crafting tables, Shades, antennas, seeps) and check that jobs, orders and standing contracts finish by themselves without losing or duplicating items, plus Spirit running out, storage filling up, a Reliquary broken mid-job, the hoard, tar swallowing, saving and loading, and that every survival item has a recipe path from vanilla. Results are in the console (`All N required tests passed`); `[playtest]` lines narrate. The tests and their template (`dev/make_gametest_template.py`) stay out of the jar.
-- `dev_recipe_viewer` in `gradle.properties` picks what `runClient` loads: `jei`, `emi` or `none`. `dev_jade` adds Jade.
-- Ponder is compile-only. Drop Create into the run's `mods` folder to see the scenes.
-- **Playtests with Create:** put a Create jar in `run/mods` and run `./gradlew runGameTestServer -Pneo_version=21.1.265` (Create 6.0.11 needs NeoForge 21.1.219 or newer); the crafter grid tests run instead of skipping. They use a dev-only recipe (`data/tarbound/recipe/gametest/`) that stays out of the jar.
+- **Build:** `./gradlew build`. The jar lands in `build/libs/`.
+- **Playtests:** `./gradlew runGameTestServer` boots a headless server and plays through the mod: 31 game tests in `src/gametest` build little bases (tar, chests, the radio, tuned Reliquaries on vanilla furnaces and crafting tables, Shades, antennas, seeps) and check that jobs, orders and standing contracts finish by themselves without losing or duplicating items, plus Spirit running out, storage filling up, a Reliquary broken mid-job, the hoard, tar swallowing, saving and loading, and that every survival item has a recipe path from vanilla. Results are in the console (`All N required tests passed`); `[playtest]` lines narrate. The tests and their template (`dev/make_gametest_template.py`) are their own source set, so they never go into the jar. To test without the optional mods, add `-Pdev_jade=false -Pdev_recipe_viewer=none -Pdev_ponder=false`; to test with others, put their jars in `run/mods`.
+- `dev_recipe_viewer` in `gradle.properties` picks what `runClient` loads: `jei` or `none`. `dev_jade` adds Jade.
+- `dev_ponder` adds Ponder, so the scenes can be seen in `runClient`.
 - **Ponder tools** (in `dev/`):
   - `make_ponder_nbt.py` builds every scene's schematic. Each scene's comment in `TarboundScenes.java` lists the block positions it expects.
   - `gen_ponder_lang.py` rebuilds the Ponder lang keys from the text in the scene code. Edit the English there, then run it.
