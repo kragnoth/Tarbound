@@ -101,6 +101,10 @@ start with the Tarbound source path matter. Stubs for DFU (`Codec`, `RecordCodec
 and 6-field groups) live in `compile-kit/stubs`; extend them when a new API is missing.
 
 ## Recent releases (newest first; full list in git log)
+- **1.0.0+mc26.1.2** (26.1.2 branch): this branch's own version line starts here (`main` stays on 0.67.x). `mod_version` is
+  only the `1.0.0` part; `build.gradle` appends `+mc${minecraft_version}` for the jar and `neoforge.mods.toml`. No code changes.
+  In Kragnoth's clone `gradle.properties` is `skip-worktree` after the 1.0.0 commit, so later edits (version bumps too) stay
+  local. To commit one: `git update-index --no-skip-worktree gradle.properties`, commit, then `--skip-worktree` again.
 - **0.67.1-alpha+mc26.1.2** (26.1.2 branch): playtests back as their own source set (`src/gametest`, 31 tests, registered
   with `RegisterGameTestsEvent`; never in the jar). 26.1 counts test positions from the template's bottom layer, so the
   playground has a three-block floor (y 0-2). `util/SameSlots` replaces the "same ItemStack object" dedupe, which can't

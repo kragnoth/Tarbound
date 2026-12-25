@@ -4,7 +4,8 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.150'
 }
 
-version = mod_version
+// 1.0.0+mc26.1.2: the mod's version, then the Minecraft version it is built for
+version = "${mod_version}+mc${minecraft_version}"
 group = mod_group_id
 
 base {
@@ -116,7 +117,7 @@ tasks.withType(ProcessResources).configureEach {
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
-            mod_version            : mod_version,
+            mod_version            : project.version.toString(),
             mod_authors            : mod_authors,
             mod_description        : mod_description
     ]
