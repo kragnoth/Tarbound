@@ -1,0 +1,588 @@
+package com.tarbound.gametest;
+
+import static com.tarbound.gametest.TarboundPlaytests.blockEntity;
+import static com.tarbound.gametest.TarboundPlaytests.chest;
+import static com.tarbound.gametest.TarboundPlaytests.container;
+import static com.tarbound.gametest.TarboundPlaytests.contractItem;
+import static com.tarbound.gametest.TarboundPlaytests.install;
+import static com.tarbound.gametest.TarboundPlaytests.jobsLine;
+import static com.tarbound.gametest.TarboundPlaytests.menu;
+import static com.tarbound.gametest.TarboundPlaytests.pool;
+import static com.tarbound.gametest.TarboundPlaytests.radio;
+import static com.tarbound.gametest.TarboundPlaytests.reliquaryOn;
+import static com.tarbound.gametest.TarboundPlaytests.requester;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
+import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
+import com.tarbound.block.ScryingFontBlockEntity;
+import com.tarbound.compat.create.CreateCompat;
+import com.tarbound.config.TarboundConfig;
+import com.tarbound.contract.ContractData;
+import com.tarbound.contract.ContractJob;
+import com.tarbound.gametest.TarboundPlaytests.Playtest;
+import com.tarbound.network.BoundInventory;
+import com.tarbound.network.ItemKey;
+import com.tarbound.network.MachineLoader;
+import com.tarbound.network.PoolAccess;
+import com.tarbound.network.TarNetwork;
+import com.tarbound.registry.ModBlocks;
+import com.tarbound.registry.ModEntities;
+import com.tarbound.registry.ModItems;
+import com.tarbound.util.Slots;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.createmod.catnip.api.math.Pointing;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+/** The playtests that need Create; only compiled with a Create jar and only registered with Create in the run (-Pdev_create=true). */
+final class CreatePlaytests {
+    private static final BlockPos RADIO = new BlockPos(2, 3, 10);
+    private static final BlockPos STORE = new BlockPos(3, 3, 10);
+
+    private CreatePlaytests() {}
+
+    // ------------------------------------------------------------------------------------------ building helpers
+
+    private static Block block(String name) {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("create", name));
+    }
+
+    private static Item item(String name) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("create", name));
+    }
+
+    /** Tar from x 2 along z 10 under a radio and a chest of {@code items}. */
+    private static ScryingFontBlockEntity base(GameTestHelper h, int tarTo, ItemStack... items) {
+        for (int x = 2; x <= tarTo; x++) {
+            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get());
+        }
+        ScryingFontBlockEntity font = radio(h, RADIO);
+        chest(h, STORE, items);
+        return font;
+    }
+
+    private static void motor(GameTestHelper h, BlockPos pos, Direction out, int rpm) {
+        h.setBlock(pos, block("creative_motor").defaultBlockState().setValue(BlockStateProperties.FACING, out));
+        h.<CreativeMotorBlockEntity>getBlockEntity(pos, CreativeMotorBlockEntity.class).generatedSpeed.setValue(rpm);
+    }
+
+    /** A cogwheel in the crafters' plane, turned from behind. */
+    private static void turn(GameTestHelper h, BlockPos cog, Direction front, int rpm) {
+        h.setBlock(cog, block("cogwheel").defaultBlockState().setValue(BlockStateProperties.AXIS, front.getAxis()));
+        motor(h, cog.relative(front.getOpposite()), front, rpm);
+    }
+
+    private static BlockState crafter(Direction front, Direction to) {
+        BlockState base = AllBlocks.MECHANICAL_CRAFTER.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, front);
+        for (Pointing p : Pointing.values()) {
+            BlockState s = base.setValue(MechanicalCrafterBlock.POINTING, p);
+            if (MechanicalCrafterBlock.getTargetDirection(s) == to) {
+                return s;
+            }
+        }
+        throw new IllegalStateException("no crafter facing " + front + " points " + to);
+    }
+
+    /** Columns hand down, the bottom row hands west: the result leaves west of the bottom left crafter. */
+    private static void grid(GameTestHelper h, Direction front, int x0, int x1, int y1) {
+        for (int x = x0; x <= x1; x++) {
+            for (int y = 3; y <= y1; y++) {
+                h.setBlock(new BlockPos(x, y, 10), crafter(front, y == 3 ? Direction.WEST : Direction.DOWN));
+            }
+        }
+    }
+
+    private static ItemStack held(GameTestHelper h, BlockPos crafter) {
+        return h.<MechanicalCrafterBlockEntity>getBlockEntity(crafter, MechanicalCrafterBlockEntity.class).getInventory().getStackInSlot(0);
+    }
+
+    private static String loose(GameTestHelper h) {
+        StringBuilder b = new StringBuilder();
+        for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(new BlockPos(8, 4, 8))).inflate(8))) {
+            b.append(' ').append(e.getItem()).append('@').append(h.relativePos(e.blockPosition()).toShortString());
+        }
+        return b.toString();
+    }
+
+    private static void nothingThrownOut(GameTestHelper h) {
+        h.onEachTick(() -> h.assertTrue(loose(h).isEmpty(), "thrown out:" + loose(h)));
+    }
+
+    private static String refusal(ScryingFontBlockEntity font) {
+        return jobsLine(font) + (font.jobs().isEmpty() || font.jobs().get(0).refusal() == null ? "" : " refusal: " + font.jobs().get(0).refusal().getString());
+    }
+
+    private static ContractData contract(ItemStack out, ItemStack... in) {
+        List<List<ItemStack>> inputs = new ArrayList<>();
+        for (ItemStack s : in) {
+            inputs.add(List.of(s));
+        }
+        return ContractData.of(inputs, List.of(out));
+    }
+
+    private static ItemStack of(Item item) {
+        return new ItemStack(item);
+    }
+
+    private static void request(GameTestHelper h, ScryingFontBlockEntity font, BlockPos machine, int amount) {
+        ServerPlayer sp = requester(h);
+        h.runAfterDelay(20, () -> {
+            menu(h, sp, RADIO).requestJob(sp, h.absolutePos(machine), 0, amount);
+            h.assertTrue(!font.jobs().isEmpty(), "the job was refused");
+        });
+    }
+
+    /** Whatever is asked for, up to what was put in; counts what was really taken. */
+    private static final class Pocket implements MachineLoader.Source {
+        final Map<ItemKey, Long> items = new HashMap<>();
+        final int start;
+
+        Pocket(ItemStack... stacks) {
+            for (ItemStack s : stacks) {
+                items.merge(ItemKey.of(s), (long) s.getCount(), Long::sum);
+            }
+            start = size();
+        }
+
+        int size() {
+            return items.values().stream().mapToInt(Long::intValue).sum();
+        }
+
+        int taken() {
+            return start - size();
+        }
+
+        @Override
+        public Map<ItemKey, Long> snapshot() {
+            return new HashMap<>(items);
+        }
+
+        @Override
+        public int take(ItemStack proto, int amount) {
+            int n = (int) Math.min(amount, items.getOrDefault(ItemKey.of(proto), 0L));
+            items.merge(ItemKey.of(proto), (long) -n, Long::sum);
+            return n;
+        }
+
+        @Override
+        public void giveBack(ItemStack stack) {
+            items.merge(ItemKey.of(stack), (long) stack.getCount(), Long::sum);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ mechanical crafters
+
+    /** A 3x5 grid and a pattern with gaps: the grips come out of the last crafter into a chest the radio sees. */
+    @Playtest(2400)
+    public static void createCrafterGrid(GameTestHelper h) {
+        Item hand = item("brass_hand"), mech = item("precision_mechanism"), brass = item("brass_ingot"), grip = item("extendo_grip");
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(hand, 2), new ItemStack(mech, 2), new ItemStack(brass, 2), new ItemStack(Items.STICK, 12),
+                new ItemStack(Items.CANDLE, 2));
+        grid(h, Direction.SOUTH, 6, 8, 7);
+        turn(h, new BlockPos(9, 3, 10), Direction.SOUTH, 64);
+        chest(h, new BlockPos(5, 3, 10));
+        BlockPos crafter = new BlockPos(7, 5, 10);
+        install(h, reliquaryOn(h, RADIO, crafter, Direction.NORTH),
+                contractItem(contract(of(grip), of(brass), of(mech), new ItemStack(Items.STICK, 6), of(hand))));
+        request(h, font, crafter, 2);
+        nothingThrownOut(h);
+        h.succeedWhen(() -> {
+            h.assertTrue(pool(font, grip) == 2, "grips: " + pool(font, grip) + ";" + refusal(font));
+            h.assertTrue(pool(font, Items.STICK) == 0 && pool(font, brass) == 0, "leftovers: sticks " + pool(font, Items.STICK));
+            h.assertTrue(font.jobs().isEmpty(), "job still listed:" + jobsLine(font));
+        });
+    }
+
+    /** A 5x5 grid and 21 filled cells, from a contract folded down to three inputs. */
+    @Playtest(2400)
+    public static void createCrafterBigPattern(GameTestHelper h) {
+        Item alloy = item("andesite_alloy"), wheel = item("crushing_wheel");
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(alloy, 16), new ItemStack(Items.OAK_PLANKS, 4), new ItemStack(Items.STONE, 1),
+                new ItemStack(Items.CANDLE, 2));
+        grid(h, Direction.SOUTH, 6, 10, 7);
+        turn(h, new BlockPos(11, 3, 10), Direction.SOUTH, 64);
+        chest(h, new BlockPos(5, 3, 10));
+        BlockPos crafter = new BlockPos(8, 5, 10);
+        install(h, reliquaryOn(h, RADIO, crafter, Direction.NORTH),
+                contractItem(contract(new ItemStack(wheel, 2), new ItemStack(alloy, 16), new ItemStack(Items.OAK_PLANKS, 4), of(Items.STONE))));
+        request(h, font, crafter, 2);
+        nothingThrownOut(h);
+        h.succeedWhen(() -> h.assertTrue(pool(font, wheel) == 2 && pool(font, alloy) == 0, "wheels: " + pool(font, wheel) + ";" + refusal(font)));
+    }
+
+    /**
+     * Handedness: a lopsided pattern that may not be mirrored (dirt+cobble over sand -> sponge) on a 2x2 grid facing the
+     * other way. Laid out the wrong way round, Create would throw the items out instead.
+     */
+    @Playtest(1200)
+    public static void createCrafterHandedness(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.DIRT, 3), new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.SAND, 3),
+                new ItemStack(Items.CANDLE, 1));
+        grid(h, Direction.NORTH, 6, 7, 4);
+        turn(h, new BlockPos(8, 3, 10), Direction.NORTH, 64);
+        chest(h, new BlockPos(5, 3, 10));
+        BlockPos crafter = new BlockPos(7, 4, 10);
+        install(h, reliquaryOn(h, RADIO, crafter, Direction.UP), contractItem(contract(of(Items.SPONGE), of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND))));
+        request(h, font, crafter, 3);
+        nothingThrownOut(h);
+        h.succeedWhen(() -> h.assertTrue(pool(font, Items.SPONGE) == 3 && pool(font, Items.DIRT) == 0, "sponges: " + pool(font, Items.SPONGE) + ";" + refusal(font)));
+    }
+
+    /** Two L-shaped grids, one the mirror image of the other: only a recipe that may be mirrored goes into both. */
+    @Playtest(600)
+    public static void createCrafterMirrorsOnlyWhereAllowed(GameTestHelper h) {
+        Direction front = Direction.NORTH;
+        h.setBlock(new BlockPos(6, 4, 10), crafter(front, Direction.WEST));
+        h.setBlock(new BlockPos(5, 4, 10), crafter(front, Direction.DOWN));
+        h.setBlock(new BlockPos(5, 3, 10), crafter(front, Direction.WEST));
+        turn(h, new BlockPos(7, 4, 10), front, 64);
+        h.setBlock(new BlockPos(10, 4, 10), crafter(front, Direction.EAST));
+        h.setBlock(new BlockPos(11, 4, 10), crafter(front, Direction.DOWN));
+        h.setBlock(new BlockPos(11, 3, 10), crafter(front, Direction.EAST));
+        turn(h, new BlockPos(9, 4, 10), front, 64);
+        BlockPos outA = new BlockPos(4, 3, 10), outB = new BlockPos(12, 3, 10);
+        chest(h, outA);
+        chest(h, outB);
+        List<BlockPos> grids = List.of(h.absolutePos(new BlockPos(5, 4, 10)), h.absolutePos(new BlockPos(11, 4, 10)));
+        ContractData fixed = contract(of(Items.SPONGE), of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+        ContractData mirrored = contract(of(Items.WET_SPONGE), of(Items.GRAVEL), of(Items.CLAY_BALL), of(Items.FLINT));
+        nothingThrownOut(h);
+        int[] went = {0};
+        h.runAfterDelay(20, () -> {
+            for (BlockPos grid : grids) {
+                Pocket pocket = new Pocket(of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+                Component why = CreateCompat.loadCrafters(h.getLevel(), grid, fixed, pocket);
+                h.assertTrue(pocket.taken() == (why == null ? 3 : 0), "took " + pocket.taken() + " though it said " + why);
+                went[0] += why == null ? 1 : 0;
+            }
+            h.assertTrue(went[0] == 1, "a pattern that can't be mirrored went into " + went[0] + " of two mirrored grids");
+        });
+        h.runAfterDelay(300, () -> {
+            for (BlockPos grid : grids) {
+                Component why = CreateCompat.loadCrafters(h.getLevel(), grid, mirrored, new Pocket(of(Items.GRAVEL), of(Items.CLAY_BALL), of(Items.FLINT)));
+                h.assertTrue(why == null, "refused: " + (why == null ? "" : why.getString()));
+            }
+        });
+        h.succeedWhen(() -> {
+            int plain = container(h, outA).countItem(Items.SPONGE) + container(h, outB).countItem(Items.SPONGE);
+            h.assertTrue(plain == 1 && container(h, outA).countItem(Items.WET_SPONGE) == 1 && container(h, outB).countItem(Items.WET_SPONGE) == 1,
+                    "sponges " + plain + ", wet " + container(h, outA).countItem(Items.WET_SPONGE) + " and " + container(h, outB).countItem(Items.WET_SPONGE));
+        });
+    }
+
+    /** The recipe viewer's "+" at the radio lays the pattern out too, instead of filling crafters first to last. */
+    @Playtest(600)
+    public static void createCrafterFilledFromViewer(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+        grid(h, Direction.NORTH, 6, 7, 4);
+        turn(h, new BlockPos(8, 3, 10), Direction.NORTH, 64);
+        chest(h, new BlockPos(5, 3, 10));
+        BlockPos crafter = new BlockPos(6, 3, 10);
+        reliquaryOn(h, RADIO, crafter, Direction.NORTH);
+        ServerPlayer sp = requester(h);
+        h.runAfterDelay(20, () -> menu(h, sp, RADIO).fillMachine(sp, h.absolutePos(crafter),
+                List.of(List.of(of(Items.DIRT)), List.of(of(Items.COBBLESTONE)), List.of(of(Items.SAND))), List.of()));
+        nothingThrownOut(h);
+        h.succeedWhen(() -> h.assertTrue(pool(font, Items.SPONGE) == 1 && pool(font, Items.DIRT) == 0, "sponges: " + pool(font, Items.SPONGE)));
+    }
+
+    /** Something already lies in one crafter: the job waits and says why, takes nothing, and leaves that item alone. */
+    @Playtest(200)
+    public static void createCrafterBusyIsLeftAlone(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND), new ItemStack(Items.CANDLE, 1));
+        grid(h, Direction.NORTH, 6, 7, 4);
+        turn(h, new BlockPos(8, 3, 10), Direction.NORTH, 64);
+        BlockPos crafter = new BlockPos(7, 4, 10), other = new BlockPos(6, 4, 10);
+        install(h, reliquaryOn(h, RADIO, crafter, Direction.UP), contractItem(contract(of(Items.SPONGE), of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND))));
+        Slots.insert(h.<MechanicalCrafterBlockEntity>getBlockEntity(other, MechanicalCrafterBlockEntity.class).getInventory(), 0, of(Items.SPONGE), false);
+        request(h, font, crafter, 1);
+        h.runAfterDelay(100, () -> {
+            h.assertTrue(held(h, other).is(Items.SPONGE) && pool(font, Items.SPONGE) == 0, "the item in the crafter went somewhere");
+            h.assertTrue(pool(font, Items.DIRT) == 1 && pool(font, Items.COBBLESTONE) == 1 && pool(font, Items.SAND) == 1, "inputs were taken");
+            ContractJob job = font.jobs().get(0);
+            h.assertTrue(job.status() == ContractJob.Status.MACHINE_BUSY && job.refusal() != null, "job:" + refusal(font));
+            h.succeed();
+        });
+    }
+
+    /** Half the grid is in a chunk that isn't loaded: nothing is taken, and that chunk stays unloaded. */
+    @Playtest(600)
+    public static void createCrafterHalfUnloaded(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos far = h.absolutePos(new BlockPos(0, 0, 7000));
+        BlockPos near = new BlockPos((far.getX() & ~15) + 15, far.getY() + 3, (far.getZ() & ~15) + 8);
+        BlockPos away = near.east();
+        ChunkPos nearChunk = ChunkPos.containing(near), awayChunk = ChunkPos.containing(away);
+        level.getChunkSource().addTicketWithRadius(TicketType.FORCED, nearChunk, 0);
+        level.getChunkSource().addTicketWithRadius(TicketType.FORCED, awayChunk, 0);
+        level.getChunk(near);
+        level.getChunk(away);
+        level.setBlockAndUpdate(near, crafter(Direction.SOUTH, Direction.EAST));
+        level.setBlockAndUpdate(away, crafter(Direction.SOUTH, Direction.EAST));
+        ContractData contract = contract(of(Items.SPONGE), of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+        boolean[] gone = {false};
+        h.runAfterDelay(5, () -> {
+            Pocket pocket = new Pocket(of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+            String loaded = String.valueOf(CreateCompat.loadCrafters(level, near, contract, pocket));
+            h.assertTrue(loaded.contains("no_speed"), "both chunks loaded, but: " + loaded);
+            level.getChunkSource().removeTicketWithRadius(TicketType.FORCED, awayChunk, 0);
+            gone[0] = true;
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(gone[0] && level.isLoaded(near) && !level.isLoaded(away), "the far half is still loaded");
+            Pocket pocket = new Pocket(of(Items.DIRT), of(Items.COBBLESTONE), of(Items.SAND));
+            String why = String.valueOf(CreateCompat.loadCrafters(level, near, contract, pocket));
+            level.getChunkSource().removeTicketWithRadius(TicketType.FORCED, nearChunk, 0);
+            h.assertTrue(why.contains("not_loaded") && pocket.taken() == 0, "said " + why + ", took " + pocket.taken());
+            h.assertTrue(!level.isLoaded(away), "asking loaded the chunk");
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------ mixers and presses
+
+    private static void mixer(GameTestHelper h, BlockPos basin, int rpm) {
+        h.setBlock(basin, block("basin"));
+        h.setBlock(basin.above(2), block("mechanical_mixer"));
+        h.setBlock(basin.above(2).north(), block("cogwheel").defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.Y));
+        motor(h, basin.above(1).north(), Direction.UP, rpm);
+    }
+
+    /** Plant wax: four seeds in a basin over a burning blaze burner, with the Reliquary on the basin. */
+    @Playtest(2000)
+    public static void createPlantWax(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.WHEAT_SEEDS, 8), new ItemStack(Items.CANDLE, 1));
+        BlockPos basin = new BlockPos(9, 4, 6), burner = basin.below();
+        h.setBlock(burner, block("blaze_burner"));
+        BlockPos at = h.absolutePos(burner);
+        BlazeBurnerBlock.tryInsert(h.getLevel().getBlockState(at), h.getLevel(), at, new ItemStack(Items.COAL), true, false, false, new ItemStack[1]);
+        mixer(h, basin, 128);
+        install(h, reliquaryOn(h, RADIO, basin, Direction.SOUTH), contractItem(contract(of(ModItems.PLANT_WAX.get()), of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS),
+                of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS))));
+        request(h, font, basin, 2);
+        h.succeedWhen(() -> h.assertTrue(pool(font, ModItems.PLANT_WAX.get()) == 2 && pool(font, Items.WHEAT_SEEDS) == 0,
+                "wax: " + pool(font, ModItems.PLANT_WAX.get()) + ", seeds " + pool(font, Items.WHEAT_SEEDS) + ";" + refusal(font)));
+    }
+
+    /**
+     * The Reliquary on the mixer instead: items and water go into the basin beneath and the dough comes back. The basin
+     * touches the tar, and still isn't storage while the mixer is bound.
+     */
+    @Playtest(2000)
+    public static void createMixerWorksItsBasin(GameTestHelper h) {
+        Item flour = item("wheat_flour"), dough = item("dough");
+        ScryingFontBlockEntity font = base(h, 6, new ItemStack(flour, 3), new ItemStack(Items.CANDLE, 1));
+        BlockPos tank = new BlockPos(4, 3, 10), basin = new BlockPos(6, 3, 10), mixer = basin.above(2);
+        h.setBlock(tank, block("fluid_tank"));
+        mixer(h, basin, 128);
+        ContractData contract = ContractData.of(List.of(List.of(of(flour))), List.of(of(dough)), List.of(new FluidStack(Fluids.WATER, 1000)), List.of());
+        install(h, reliquaryOn(h, RADIO, mixer, Direction.UP), contractItem(contract));
+        h.runAfterDelay(5, () -> {
+            int in = Slots.fill(h.getLevel().getCapability(Capabilities.Fluid.BLOCK, h.absolutePos(tank), Direction.UP), new FluidStack(Fluids.WATER, 3000), false);
+            h.assertTrue(in == 3000, "the tank took " + in);
+        });
+        request(h, font, mixer, 3);
+        h.succeedWhen(() -> {
+            TarNetwork net = font.network();
+            BoundInventory bound = net.find(h.absolutePos(mixer));
+            h.assertTrue(bound != null && bound.slots().size() > 0 && bound.tanksAt().equals(h.absolutePos(basin)), "the mixer isn't bound to its basin");
+            h.assertTrue(net.bound().stream().noneMatch(b -> b.pos().equals(h.absolutePos(basin))), "the basin is in the pool as well");
+            h.assertTrue(net.tanks().stream().noneMatch(t -> t.pos().equals(h.absolutePos(basin))), "the basin's tanks are in the pool as well");
+            h.assertTrue(pool(font, dough) == 3 && pool(font, flour) == 0, "dough: " + pool(font, dough) + ";" + refusal(font));
+            h.assertTrue(net.fluidAmount(new FluidStack(Fluids.WATER, 1)) == 0, "water left: " + net.fluidAmount(new FluidStack(Fluids.WATER, 1)));
+        });
+    }
+
+    /** Create's machines and packagers on the tar stay out of the pool: nothing is put away into them. */
+    @Playtest(100)
+    public static void createMachinesArentStorage(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 12);
+        List<String> names = List.of("millstone", "basin", "packager", "item_drain", "stock_ticker", "package_frogport", "spout", "deployer");
+        for (int i = 0; i < names.size(); i++) {
+            h.setBlock(new BlockPos(5 + i, 3, 10), block(names.get(i)));
+        }
+        h.runAfterDelay(5, () -> {
+            TarNetwork net = font.network();
+            h.assertTrue(net.bound().size() == 1 && net.tanks().isEmpty(), "in the pool besides the chest: "
+                    + net.bound().stream().map(b -> b.state().getBlock().getName().getString()).toList() + ", tanks " + net.tanks().size());
+            h.assertTrue(net.insert(new ItemStack(Items.WHEAT, 64)).isEmpty() && container(h, STORE).countItem(Items.WHEAT) == 64, "the wheat went elsewhere");
+            TarboundConfig.SERVER.createMachines.set(false);
+            int without = TarNetwork.scan(h.getLevel(), font.getBlockPos()).bound().size();
+            TarboundConfig.SERVER.createMachines.set(true);
+            h.assertTrue(without > 1, "switched off, they should be read like any block");
+            h.succeed();
+        });
+    }
+
+    /** The config switches: off, a mixer isn't a machine and a crafter is an ordinary block with a slot. */
+    @Playtest(100)
+    public static void createSwitchesOff(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5);
+        BlockPos basin = new BlockPos(9, 3, 6), mixer = basin.above(2), crafter = new BlockPos(12, 3, 6);
+        h.setBlock(basin, block("basin"));
+        h.setBlock(mixer, block("mechanical_mixer"));
+        h.setBlock(crafter, crafter(Direction.NORTH, Direction.WEST));
+        reliquaryOn(h, RADIO, mixer, Direction.UP);
+        BlockState state = h.getLevel().getBlockState(h.absolutePos(crafter));
+        h.runAfterDelay(5, () -> {
+            BlockPos radio = font.getBlockPos(), at = h.absolutePos(mixer);
+            h.assertTrue(TarNetwork.scan(h.getLevel(), radio).find(at) != null && CreateCompat.isCrafter(state), "on by default");
+            for (var flag : List.of(TarboundConfig.SERVER.createSupport, TarboundConfig.SERVER.createBasins, TarboundConfig.SERVER.createCrafters)) {
+                boolean all = flag == TarboundConfig.SERVER.createSupport;
+                flag.set(false);
+                boolean mixerBound = TarNetwork.scan(h.getLevel(), radio).find(at) != null;
+                boolean grid = CreateCompat.isCrafter(state);
+                flag.set(true);
+                h.assertTrue(mixerBound == (!all && flag != TarboundConfig.SERVER.createBasins), "mixer bound: " + mixerBound + " with " + flag.getPath() + " off");
+                h.assertTrue(grid == (!all && flag != TarboundConfig.SERVER.createCrafters), "crafter grid: " + grid + " with " + flag.getPath() + " off");
+            }
+            h.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------ recipes and tags
+
+    /** A blaze burner through a millstone with a Reliquary on top: the empty burner and three souls or more. */
+    @Playtest(1200)
+    public static void createMillsBlazeBurner(GameTestHelper h) {
+        Item burner = item("blaze_burner"), empty = item("empty_blaze_burner");
+        ScryingFontBlockEntity font = base(h, 5, of(burner), new ItemStack(Items.CANDLE, 1));
+        BlockPos mill = new BlockPos(9, 4, 6);
+        motor(h, mill.below(), Direction.UP, 256);
+        h.setBlock(mill, block("millstone"));
+        install(h, reliquaryOn(h, RADIO, mill, Direction.UP), contractItem(ContractData.of(List.of(List.of(of(burner))),
+                List.of(new ItemStack(ModItems.WEAKENED_SOUL.get(), 3), of(empty)))));
+        request(h, font, mill, 3);
+        h.succeedWhen(() -> {
+            long souls = pool(font, ModItems.WEAKENED_SOUL.get());
+            h.assertTrue(souls >= 3 && souls <= 7 && pool(font, empty) == 1 && pool(font, burner) == 0,
+                    "souls " + souls + ", empty burners " + pool(font, empty) + ";" + refusal(font));
+        });
+    }
+
+    private static void crush(GameTestHelper h, ItemStack in, Item extra, int least, int most) {
+        BlockPos left = new BlockPos(6, 4, 8), right = left.east(2), middle = left.east();
+        BlockState wheel = block("crushing_wheel").defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.Z);
+        h.setBlock(left, wheel);
+        h.setBlock(right, wheel);
+        motor(h, left.north(), Direction.SOUTH, 128);
+        motor(h, right.north(), Direction.SOUTH, -128);
+        boolean[] in1 = {false};
+        h.succeedWhen(() -> {
+            if (!in1[0]) {
+                var wheels = h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(middle), Direction.UP);
+                h.assertTrue(wheels != null && h.getTick() > 10, "no crushing wheel controller");
+                h.assertTrue(Slots.insert(wheels, 0, in, false).isEmpty(), "the wheels didn't take " + in);
+                in1[0] = true;
+            }
+            int souls = 0, others = 0;
+            for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(middle)).inflate(4))) {
+                souls += e.getItem().is(ModItems.WEAKENED_SOUL.get()) ? e.getItem().getCount() : 0;
+                others += extra != null && e.getItem().is(extra) ? e.getItem().getCount() : 0;
+            }
+            h.assertTrue(souls >= least && souls <= most && (extra == null || others == 1), "souls " + souls + ", others " + others + "; loose:" + loose(h));
+        });
+    }
+
+    /** 64 soul sand through crushing wheels: about one soul each (three rolls of a third). */
+    @Playtest(1200)
+    public static void createCrushesSoulSand(GameTestHelper h) {
+        crush(h, new ItemStack(Items.SOUL_SAND, 64), null, 25, 110);
+    }
+
+    @Playtest(1200)
+    public static void createCrushesBlazeBurner(GameTestHelper h) {
+        crush(h, of(item("blaze_burner")), item("empty_blaze_burner"), 3, 7);
+    }
+
+    /** Every Create block Tarbound's tags name exists and is really in the tag, and Create sees Weakened Blazes as capturable. */
+    @Playtest(20)
+    public static void createTagsHitRealBlocks(GameTestHelper h) {
+        int seen = 0;
+        for (String name : List.of("never_pooled", "reliquary_ignores", "work_surface")) {
+            TagKey<Block> tag = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("tarbound", name));
+            var file = ModBlocks.class.getResourceAsStream("/data/tarbound/tags/block/" + name + ".json");
+            h.assertTrue(file != null, "no tag file " + name);
+            for (JsonElement e : JsonParser.parseReader(new InputStreamReader(file)).getAsJsonObject().getAsJsonArray("values")) {
+                String id = e.isJsonObject() ? e.getAsJsonObject().get("id").getAsString() : e.getAsString();
+                if (id.startsWith("create:")) {
+                    h.assertTrue(BuiltInRegistries.BLOCK.containsKey(Identifier.parse(id)), name + " names " + id + ", which isn't a block");
+                    h.assertTrue(BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)).defaultBlockState().is(tag), id + " isn't in " + name);
+                    seen++;
+                }
+            }
+        }
+        h.assertTrue(seen == 23, "Create blocks in the tags: " + seen);
+        TagKey<EntityType<?>> capturable = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("create", "blaze_burner_capturable"));
+        h.assertTrue(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(ModEntities.WEAKENED_BLAZE.get()).is(capturable), "Weakened Blazes can't be caught in a burner");
+        h.succeed();
+    }
+
+    /** A creative crate on the tar counts as plenty, gives, and is never put into. */
+    @Playtest(100)
+    public static void createCreativeCrateOnlyGives(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 6);
+        BlockPos crate = new BlockPos(6, 3, 10);
+        h.setBlock(crate, block("creative_crate"));
+        BlockEntityBehaviour.get(h.getLevel(), h.absolutePos(crate), FilteringBehaviour.TYPE).setFilter(of(Items.DIAMOND));
+        h.runAfterDelay(5, () -> {
+            TarNetwork net = font.network();
+            BoundInventory bound = net.find(h.absolutePos(crate));
+            h.assertTrue(bound != null && bound.bottomless() && bound.access() == PoolAccess.SCRY, "the crate isn't bound as an endless source");
+            h.assertTrue(net.extract(of(Items.DIAMOND), 5).getCount() == 5, "it gave no diamonds");
+            h.assertTrue(net.insert(new ItemStack(Items.DIRT, 64)).isEmpty() && container(h, STORE).countItem(Items.DIRT) == 64, "the dirt didn't go to the chest");
+            h.succeed();
+        });
+    }
+
+    /** An item vault of several blocks on the tar counts once. */
+    @Playtest(100)
+    public static void createVaultCountsOnce(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 8);
+        for (int x = 6; x <= 8; x++) {
+            h.setBlock(new BlockPos(x, 3, 10), block("item_vault").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.X));
+        }
+        h.runAfterDelay(40, () -> {
+            for (int x = 6; x <= 8; x++) {
+                h.assertTrue(blockEntity(h, new BlockPos(x, 3, 10)) != null, "no vault");
+            }
+            Slots.insert(h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(new BlockPos(7, 3, 10)), Direction.UP), 0, new ItemStack(Items.DIAMOND, 7), false);
+        });
+        h.runAfterDelay(50, () -> {
+            h.assertTrue(pool(font, Items.DIAMOND) == 7, "7 diamonds in the vault count as " + pool(font, Items.DIAMOND));
+            h.succeed();
+        });
+    }
+}

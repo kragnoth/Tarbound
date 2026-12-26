@@ -48,7 +48,7 @@ public final class PonderCompat {
         } catch (ReflectiveOperationException | RuntimeException e) {
             LogUtils.getLogger().warn("Could not check who draws Ponder scenes", e);
             // the mods known to register it themselves
-            return net.neoforged.fml.ModList.get().isLoaded("create") || net.neoforged.fml.ModList.get().isLoaded("slagworks");
+            return com.tarbound.compat.create.CreateCompat.loaded() || net.neoforged.fml.ModList.get().isLoaded("slagworks");
         }
     }
 

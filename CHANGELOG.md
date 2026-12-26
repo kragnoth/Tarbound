@@ -1,5 +1,13 @@
 # Changelog (26.1.2)
 
+## Next version
+
+Create support is back, for Create Reforged. It turns on by itself when Create is installed, and each part has a switch in the new `create` section of the server config.
+
+- Create Mechanical Crafter grids work again: a Reliquary on any one crafter lays the contract's pattern out over the grid. JEI's + at the radio does the same for one craft.
+- New: put a Reliquary on a Create mixer or press and it works the basin beneath.
+- Fixed: Create's machines and packagers joined the pool when they touched the tar, so the radio could put your wheat away in a millstone. They count as machines now and need a Reliquary.
+
 ## 1.0.0+mc26.1.2
 
 The 26.1.2 version now has its own version numbers, starting at 1.0.0. The game version comes after the `+`. Nothing else changed since 0.67.1-alpha.

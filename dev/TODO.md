@@ -20,6 +20,12 @@
   counts, and the Reliquary fills every cell of the grid. A recipe with 10+ different ingredients shows the refusal tooltip.
 - Next: Steward (requester spirit), in progress.
 
+## Next 26.1.2 version: Create support (2026-12-26) - test in game
+- Headless: `-Pdev_create=true` adds the tests in `CreatePlaytests`.
+- In game: write a mechanical crafting contract from JEI and run it on a grid; JEI's + at the radio with a grid bound; a
+  Reliquary on a mixer over a heated basin (does it look right there?); switches in the config's `create` section.
+- A base from before with a basin or millstone touching the tar: it drops out of the pool and shows under `!`.
+
 ## 0.66.0-alpha: Create Mechanical Crafter grids (2026-10-28) - test in game
 - Headless with Create 6.0.11: 26/26 (3x5 Extendo Grip grid with gaps; 2x2 lopsided no-mirror recipe facing the other
   way, which would get thrown out if laid wrong). Also passes without Create (tests skip).

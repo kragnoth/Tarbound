@@ -37,7 +37,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.WEAKENED_SOUL.get());
                 output.accept(ModItems.WEAKENED_BLAZE_SPAWN_EGG.get());
                 // Plant Wax is only made by Create's mixer; without Create it would be a dead item.
-                if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+                if (com.tarbound.compat.create.CreateCompat.loaded()) {
                     output.accept(ModItems.PLANT_WAX.get());
                 }
             })
