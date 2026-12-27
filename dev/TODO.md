@@ -1,5 +1,9 @@
 # Tarbound: saved for later
 
+## Next 1.21.1 version: + on crafter grids, Create machines out of the pool (2026-12-26) - test in game
+- Headless with Create in `run/mods`: `createCrafterFilledFromViewer`, `createMachinesArentStorage`.
+- In game: + in JEI and in EMI with a bound grid (Extendo Grip); `machinesArentStorage` on with a millstone on the tar.
+
 ## 0.67.0-alpha: the Steward (2026-10-28) - test in game
 - Headless: 30/30 (keeps 10 sticks and tops them up after 6 are taken; watches a furnace -> stonecutter order itself
   with no Shade; picked up with list and tuning; can't be hurt). Also: composter playtest given 128 seeds (it was flaky).

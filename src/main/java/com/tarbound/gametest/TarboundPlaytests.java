@@ -889,6 +889,93 @@ public final class TarboundPlaytests {
                 + (font.jobs().isEmpty() || font.jobs().get(0).refusal() == null ? "" : " refusal: " + font.jobs().get(0).refusal().getString())));
     }
 
+    /** JEI's + at the radio lays the recipe's pattern out over a bound crafter grid, here a lopsided one that may not be mirrored. */
+    @GameTest(template = PLAYGROUND, timeoutTicks = 600)
+    public static void createCrafterFilledFromViewer(GameTestHelper h) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
+            h.succeed();
+            return;
+        }
+        for (int x = 2; x <= 5; x++) {
+            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get());
+        }
+        BlockPos radioPos = new BlockPos(2, 3, 10);
+        ScryingFontBlockEntity font = radio(h, radioPos);
+        chest(h, new BlockPos(3, 3, 10), new ItemStack(Items.DIRT), new ItemStack(Items.COBBLESTONE), new ItemStack(Items.SAND));
+        chest(h, new BlockPos(5, 3, 10));
+        net.minecraft.world.level.block.state.BlockState base = createBlock("mechanical_crafter").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
+        for (int x = 6; x <= 7; x++) {
+            for (int y = 3; y <= 4; y++) {
+                h.setBlock(new BlockPos(x, y, 10), withPointing(base, pointingToward(base, y == 3 ? Direction.WEST : Direction.DOWN)));
+            }
+        }
+        h.setBlock(new BlockPos(8, 3, 10), createBlock("cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
+        h.setBlock(new BlockPos(8, 3, 11), createBlock("creative_motor").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.NORTH));
+        BlockPos crafter = new BlockPos(7, 4, 10);
+        reliquaryOn(h, radioPos, crafter, Direction.UP);
+        ServerPlayer sp = requester(h);
+        h.runAfterDelay(20, () -> menu(h, sp, radioPos).fillMachine(sp, h.absolutePos(crafter), List.of(List.of(new ItemStack(Items.DIRT)),
+                List.of(new ItemStack(Items.COBBLESTONE)), List.of(new ItemStack(Items.SAND))), List.of()));
+        h.succeedWhen(() -> h.assertTrue(pool(font, Items.SPONGE) == 1 && pool(font, Items.DIRT) == 0 && pool(font, Items.SAND) == 0,
+                "sponges: " + pool(font, Items.SPONGE) + ", dirt " + pool(font, Items.DIRT) + ", sand " + pool(font, Items.SAND)));
+    }
+
+    /** {@code create.machinesArentStorage}: off, a millstone on the tar is storage as before; on, it and the others stay out of the pool. */
+    @GameTest(template = PLAYGROUND, timeoutTicks = 100)
+    public static void createMachinesArentStorage(GameTestHelper h) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
+            h.succeed();
+            return;
+        }
+        for (int x = 2; x <= 12; x++) {
+            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get());
+        }
+        BlockPos radioPos = new BlockPos(2, 3, 10);
+        ScryingFontBlockEntity font = radio(h, radioPos);
+        chest(h, new BlockPos(3, 3, 10));
+        List<String> names = List.of("millstone", "basin", "packager", "item_drain", "stock_ticker", "package_frogport", "spout", "deployer");
+        for (int i = 0; i < names.size(); i++) {
+            h.setBlock(new BlockPos(5 + i, 3, 10), createBlock(names.get(i)));
+        }
+        h.runAfterDelay(5, () -> {
+            var setting = com.tarbound.config.TarboundConfig.SERVER.createMachinesArentStorage;
+            h.assertTrue(!setting.get(), "the setting should start off");
+            BlockPos mill = h.absolutePos(new BlockPos(5, 3, 10));
+            h.assertTrue(TarNetwork.scan(h.getLevel(), font.getBlockPos()).storage().stream().anyMatch(b -> b.pos().equals(mill)),
+                    "off: the millstone left the pool");
+            TarNetwork net;
+            setting.set(true);
+            try {
+                net = TarNetwork.scan(h.getLevel(), font.getBlockPos());
+            } finally {
+                setting.set(false);
+            }
+            h.assertTrue(net.bound().size() == 1 && net.tanks().isEmpty(), "on: in the pool besides the chest: "
+                    + net.bound().stream().map(b -> b.state().getBlock().getName().getString()).toList() + ", tanks " + net.tanks().size());
+            h.assertTrue(net.insert(new ItemStack(Items.WHEAT, 64)).isEmpty()
+                    && ((Container) h.getBlockEntity(new BlockPos(3, 3, 10))).countItem(Items.WHEAT) == 64, "on: the wheat went elsewhere");
+            h.succeed();
+        });
+    }
+
+    private static net.minecraft.world.level.block.Block createBlock(String name) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", name));
+    }
+
+    /** A "+" from a recipe viewer carries a whole mechanical crafting pattern (21 cells for a crushing wheel). */
+    @GameTest(template = PLAYGROUND, timeoutTicks = 20)
+    public static void bigPatternsReachTheRadio(GameTestHelper h) {
+        List<List<ItemStack>> cells = java.util.Collections.nCopies(21, List.of(new ItemStack(Items.ANDESITE)));
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
+        com.tarbound.net.MachineFillPayload.STREAM_CODEC.encode(buf, new com.tarbound.net.MachineFillPayload(0, BlockPos.ZERO, cells, List.of()));
+        int sent = com.tarbound.net.MachineFillPayload.STREAM_CODEC.decode(buf).inputs().size();
+        h.assertTrue(sent == 21, "cells that arrived: " + sent);
+        h.succeed();
+    }
+
     /**
      * A big mechanical crafting pattern from JEI/EMI arrives one ghost per grid cell (21 for a crushing wheel); the
      * lectern folds it into one input per ingredient with a count, instead of keeping the first 9 cells.
