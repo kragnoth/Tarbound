@@ -29,6 +29,10 @@ public interface CreateHooks {
     @Nullable
     BlockPos basinUnder(Level level, BlockPos pos);
 
+    /** The gap a crushing wheel at {@code pos} grinds in, or null. */
+    @Nullable
+    BlockPos wheelGap(Level level, BlockPos pos);
+
     /** Registers what a Display Link can read from a radio. */
     void registerDisplays(IEventBus modBus);
 

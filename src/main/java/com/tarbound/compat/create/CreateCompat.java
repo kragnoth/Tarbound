@@ -90,6 +90,22 @@ public final class CreateCompat {
                 ? ask(h -> h.basinUnder(level, pos), null) : null;
     }
 
+    // ------------------------------------------------------------------------------------------ crushing wheels
+
+    /** The gap a crushing wheel at {@code pos} grinds in with its partner ({@code create.crushingWheels}), or null. */
+    @Nullable
+    private static BlockPos wheelGap(Level level, BlockPos pos) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createWheels.get()
+                ? ask(h -> h.wheelGap(level, pos), null) : null;
+    }
+
+    /** Where a machine with nothing in its own block does its work: the basin under a mixer or press, the gap between wheels. */
+    @Nullable
+    public static BlockPos worksAt(Level level, BlockPos pos) {
+        BlockPos basin = basinUnder(level, pos);
+        return basin != null ? basin : wheelGap(level, pos);
+    }
+
     // ------------------------------------------------------------------------------------------ display links
 
     /** Always registered with Create in the game, so saved Display Links keep their source when the switch is off. */

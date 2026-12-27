@@ -152,6 +152,7 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue createBasins;
         public final ModConfigSpec.BooleanValue createMachines;
         public final ModConfigSpec.BooleanValue createDisplays;
+        public final ModConfigSpec.BooleanValue createWheels;
 
         Server(ModConfigSpec.Builder b) {
             b.push("network");
@@ -322,6 +323,8 @@ public final class TarboundConfig {
                     .define("machinesArentStorage", true);
             createDisplays = b.comment("A Display Link on a radio can show what's in storage, the running jobs, or the Spirit left.")
                     .define("displayBoards", true);
+            createWheels = b.comment("A Reliquary on a crushing wheel feeds the gap it grinds in.")
+                    .define("crushingWheels", true);
             b.pop();
         }
     }

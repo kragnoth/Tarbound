@@ -64,7 +64,7 @@ public final class BoundInventory {
     private final List<BlockEntity> owners;
     /** The slots are the work surface under the machine (a depot under a spout), not the machine's own. */
     private final boolean surfaceBelow;
-    /** Where the machine's tanks are: its own block, or the basin a mixer or press works in. */
+    /** Where the machine's tanks are: its own block, or the basin a mixer or press works in, the gap between crushing wheels. */
     private final BlockPos tanksAt;
 
     private BoundInventory(BlockPos pos, BlockState state, Kind kind, ResourceHandler<ItemResource> poolHandler, List<SlotRef> slots, PoolAccess access,
@@ -229,12 +229,10 @@ public final class BoundInventory {
         }
         // Create's spout and press work on a depot or belt two blocks down, over a one-block gap
         // (DepotBehaviour looks for its processor at pos.above(2)); directly below is checked too.
-        BlockPos basin = com.tarbound.compat.create.CreateCompat.basinUnder(level, pos);
-        for (int drop = 2; drop >= 1; drop--) {
-            BlockPos below = pos.below(drop);
+        BlockPos workplace = com.tarbound.compat.create.CreateCompat.worksAt(level, pos);
+        for (BlockPos below : workplace != null ? List.of(workplace) : List.of(pos.below(2), pos.below())) {
             BlockState belowState = level.getBlockState(below);
-            boolean isBasin = below.equals(basin);
-            if (isBasin || belowState.is(com.tarbound.registry.ModTags.WORK_SURFACE)) {
+            if (workplace != null || belowState.is(com.tarbound.registry.ModTags.WORK_SURFACE)) {
                 BlockEntity belowBe = belowState.hasBlockEntity() ? level.getBlockEntity(below) : null;
                 ResourceHandler<ItemResource> surface = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, below, belowState, belowBe, Direction.UP));
                 if (surface == null) {
@@ -249,7 +247,7 @@ public final class BoundInventory {
                         slots.add(new SlotRef(surface, i));
                     }
                     return new BoundInventory(pos.immutable(), state, Kind.MACHINE, null, List.copyOf(slots), PoolAccess.COMMUNE, 0, false,
-                            List.copyOf(owners), true, isBasin ? below : pos.immutable());
+                            List.copyOf(owners), true, workplace != null ? workplace.immutable() : pos.immutable());
                 }
             }
         }

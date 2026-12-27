@@ -223,7 +223,7 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 - **Comparators:** a comparator against a Reliquary reads the machine it faces, as if it were against the machine.
 - **Pipes and hoppers** on a Reliquary reach the machine it faces exactly as they would on the face the Reliquary covers, nothing more.
 
-**Create crushing wheels:** put the Reliquary on a chute above the wheels, and route what comes out the bottom into storage. The millstone works with a Reliquary directly on top.
+**Create crushing wheels:** put the Reliquary right on one of the wheels and it feeds the gap between them. What's ground falls out of the bottom as usual, so have tar below, or a chute or belt into storage. A Reliquary on a chute above the wheels works too. The millstone works with a Reliquary directly on top.
 
 **Create mixers and presses:** put the Reliquary on the Mechanical Mixer or Press and it works the basin beneath: ingredients and fluids go into the basin, and what the contract makes comes back out of it. A Reliquary on the basin itself still works (and goes first if both have one). A press over a depot uses the depot.
 
@@ -402,7 +402,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 | spirit | `spiritCosts` true, `spiritCapacity` 4000, `jobOpCost` 1, `stationCraftCost` 1, `standingOpCost` 1, `spiritFireCost` 4, `boardCostPerSecond` 1, `machinePower` true, `fePerSpirit` 20000 |
 | energy | `batteryCapacity` 1000 |
 | transient_antenna | `transientInterval` 10 ticks, `transientItemsPerOp` 64, `transientFluidPerOp` 1000, `transientFePerOp` 10000 |
-| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true, `displayBoards` true |
+| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true, `displayBoards` true, `crushingWheels` true |
 
 Set `spiritCosts` to false to make all automation free.
 

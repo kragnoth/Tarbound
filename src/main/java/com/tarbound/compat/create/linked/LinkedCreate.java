@@ -4,6 +4,7 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.fluids.drain.ItemDrainBlock;
 import com.simibubi.create.content.fluids.spout.SpoutBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
+import com.simibubi.create.content.kinetics.crusher.CrushingWheelBlock;
 import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlock;
 import com.simibubi.create.content.kinetics.deployer.DeployerBlock;
 import com.simibubi.create.content.kinetics.millstone.MillstoneBlock;
@@ -23,6 +24,7 @@ import com.tarbound.network.MachineLoader;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -57,6 +59,28 @@ public final class LinkedCreate implements CreateHooks {
         BlockPos below = pos.below(2);
         return level.isLoaded(below) && level.getBlockEntity(pos) instanceof BasinOperatingBlockEntity
                 && level.getBlockEntity(below) instanceof BasinBlockEntity ? below : null;
+    }
+
+    @Override
+    @Nullable
+    public BlockPos wheelGap(Level level, BlockPos pos) {
+        BlockState wheel = level.getBlockState(pos);
+        if (!(wheel.getBlock() instanceof CrushingWheelBlock)) {
+            return null;
+        }
+        BlockPos gap = null;
+        for (Direction d : Direction.values()) {
+            BlockPos p = pos.relative(d);
+            if (d.getAxis() == wheel.getValue(CrushingWheelBlock.AXIS) || !level.isLoaded(p)
+                    || !(level.getBlockState(p).getBlock() instanceof CrushingWheelControllerBlock)) {
+                continue;
+            }
+            if (level.getBlockState(p).getValue(CrushingWheelControllerBlock.VALID)) {
+                return p;
+            }
+            gap = gap == null ? p : gap;
+        }
+        return gap;
     }
 
     @Override

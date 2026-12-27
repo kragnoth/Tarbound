@@ -268,19 +268,20 @@ public final class TarNetwork {
             }
         }
 
-        // A mixer or press with a Reliquary works its basin: that basin is a machine then, even where it touches the tar.
-        // A Reliquary on the basin itself comes first, so one basin is never bound twice.
+        // A mixer or press with a Reliquary works its basin, a crushing wheel its gap: that block is a machine then, even where
+        // it touches the tar. A Reliquary on the block itself comes first, and of two wheels at one gap the first.
+        Set<Long> workplaces = new HashSet<>();
         for (Candidate c : List.copyOf(candidates.values())) {
-            BlockPos basin = c.viaReliquary() ? com.tarbound.compat.create.CreateCompat.basinUnder(level, c.pos()) : null;
-            if (basin == null) {
+            BlockPos workplace = c.viaReliquary() ? com.tarbound.compat.create.CreateCompat.worksAt(level, c.pos()) : null;
+            if (workplace == null) {
                 continue;
             }
-            Candidate own = candidates.get(basin.asLong());
-            if (own != null && own.viaReliquary()) {
+            Candidate own = candidates.get(workplace.asLong());
+            if (own != null && own.viaReliquary() || !workplaces.add(workplace.asLong())) {
                 candidates.remove(canonicalKey(c.pos(), c.state()));
             } else {
-                candidates.remove(basin.asLong());
-                boundMachines.add(basin.asLong());
+                candidates.remove(workplace.asLong());
+                boundMachines.add(workplace.asLong());
             }
         }
 

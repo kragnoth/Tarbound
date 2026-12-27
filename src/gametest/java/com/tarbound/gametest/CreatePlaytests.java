@@ -383,6 +383,20 @@ final class CreatePlaytests {
         motor(h, basin.above(1).north(), Direction.UP, rpm);
     }
 
+    /** The press packs what's in its basin: a Reliquary on the press loads the nuggets and takes the ingots. */
+    @Playtest(1200)
+    public static void createPressWorksItsBasin(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.IRON_NUGGET, 18), new ItemStack(Items.CANDLE, 1));
+        BlockPos basin = new BlockPos(9, 3, 6), press = basin.above(2);
+        h.setBlock(basin, block("basin"));
+        h.setBlock(press, block("mechanical_press").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        motor(h, press.north(), Direction.SOUTH, 128);
+        install(h, reliquaryOn(h, RADIO, press, Direction.UP), contractItem(contract(of(Items.IRON_INGOT), new ItemStack(Items.IRON_NUGGET, 9))));
+        request(h, font, press, 2);
+        h.succeedWhen(() -> h.assertTrue(pool(font, Items.IRON_INGOT) == 2 && pool(font, Items.IRON_NUGGET) == 0,
+                "ingots: " + pool(font, Items.IRON_INGOT) + ", nuggets " + pool(font, Items.IRON_NUGGET) + ";" + refusal(font)));
+    }
+
     /** Plant wax: four seeds in a basin over a burning blaze burner, with the Reliquary on the basin. */
     @Playtest(2000)
     public static void createPlantWax(GameTestHelper h) {
@@ -558,6 +572,27 @@ final class CreatePlaytests {
                 others += extra != null && e.getItem().is(extra) ? e.getItem().getCount() : 0;
             }
             h.assertTrue(souls >= least && souls <= most && (extra == null || others == 1), "souls " + souls + ", others " + others + "; loose:" + loose(h));
+        });
+    }
+
+    /** A Reliquary right on a wheel feeds the gap; what falls out is swallowed by the tar below, and the job finishes. */
+    @Playtest(1200)
+    public static void createWheelWorksItsGap(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 9, new ItemStack(Items.WHEAT, 4), new ItemStack(Items.CANDLE, 1));
+        BlockPos left = new BlockPos(6, 4, 10), right = left.east(2), gap = left.east();
+        BlockState wheel = block("crushing_wheel").defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.Z);
+        h.setBlock(left, wheel);
+        h.setBlock(right, wheel);
+        motor(h, left.north(), Direction.SOUTH, -128);
+        motor(h, right.north(), Direction.SOUTH, 128);
+        Item flour = item("wheat_flour");
+        install(h, reliquaryOn(h, RADIO, left, Direction.UP), contractItem(contract(of(flour), of(Items.WHEAT))));
+        request(h, font, left, 4);
+        h.succeedWhen(() -> {
+            BoundInventory bound = font.network().find(h.absolutePos(left));
+            h.assertTrue(bound != null && bound.tanksAt().equals(h.absolutePos(gap)), "the wheel isn't bound to its gap");
+            h.assertTrue(pool(font, flour) >= 4 && font.jobs().isEmpty(), "flour: " + pool(font, flour) + ", wheat " + pool(font, Items.WHEAT)
+                    + "; loose:" + loose(h) + ";" + refusal(font));
         });
     }
 
