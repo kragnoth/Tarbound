@@ -22,6 +22,21 @@ sourceSets {
     }
 }
 
+// Create (create-reforged) is optional and not published, so compat/create/linked compiles against a jar built from a
+// checkout beside this one (gradle.properties, or -Pcreate_jar=<jar or folder>; the newest Create jar in a folder is used).
+// compileOnly: never shipped. Without a jar the mod still builds, minus its support for Create's machines.
+def createJar = file(project.create_jar)
+if (createJar.isDirectory()) {
+    def jars = createJar.listFiles().findAll { it.name ==~ /create-.*\.jar/ && !(it.name =~ /-(sources|javadoc|slim)\.jar$/) }
+    if (jars) createJar = jars.max { it.lastModified() }
+}
+def withCreate = createJar.isFile()
+if (!withCreate) {
+    logger.warn("No Create jar at ${createJar}: building without support for Create's machines.")
+    sourceSets.main.java.exclude 'com/tarbound/compat/create/linked/**'
+    sourceSets.gametest.java.exclude '**/CreatePlaytests.java'
+}
+
 repositories {
     maven {
         name = 'BlameJared (JEI)'
@@ -51,6 +66,7 @@ configurations {
     // Mods that are only on the dev runtime classpath (recipe viewer for testing).
     localRuntime
     runtimeClasspath.extendsFrom localRuntime
+    gametestCompileOnly.extendsFrom compileOnly
 }
 
 dependencies {
@@ -60,6 +76,12 @@ dependencies {
     // Ponder is optional (the "hold W" scenes); Catnip comes with it
     compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
     compileOnly("net.createmod.catnip:catnip-neoforge:${catnip_version}") { transitive = false }
+    if (withCreate) {
+        compileOnly files(createJar)
+        if (project.dev_create == 'true') {
+            localRuntime files(createJar)
+        }
+    }
     if (project.dev_jade == 'true') {
         localRuntime "maven.modrinth:jade:${jade_version}"
     }

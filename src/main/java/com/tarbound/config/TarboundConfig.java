@@ -147,6 +147,10 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue traceLoading;
         public final ModConfigSpec.IntValue tarSwallowTicks;
         public final ModConfigSpec.IntValue tarSwallowRetryTicks;
+        public final ModConfigSpec.BooleanValue createSupport;
+        public final ModConfigSpec.BooleanValue createCrafters;
+        public final ModConfigSpec.BooleanValue createBasins;
+        public final ModConfigSpec.BooleanValue createMachines;
 
         Server(ModConfigSpec.Builder b) {
             b.push("network");
@@ -301,6 +305,20 @@ public final class TarboundConfig {
                     .defineInRange("tarSwallowTicks", 40, 5, 6000);
             tarSwallowRetryTicks = b.comment("Ticks before tar tries again to swallow an item it spat up because the pool was full.")
                     .defineInRange("tarSwallowRetryTicks", 100, 5, 6000);
+            b.pop();
+
+            b.push("create");
+            createSupport = b.comment("Everything in this section at once. None of it does anything without Create installed. Switched off, Create's",
+                            "machines still work through their plain item and fluid access.")
+                    .define("createSupport", true);
+            createCrafters = b.comment("A Reliquary on one Mechanical Crafter works the whole grid: a contract's pattern is laid out over it.")
+                    .define("mechanicalCrafters", true);
+            createBasins = b.comment("A Reliquary on a Mechanical Mixer or Press works the basin beneath it, as if it were on the basin.")
+                    .define("basinMachines", true);
+            createMachines = b.comment("Create's machines (basins, millstones, saws, deployers, crafters, item drains, spouts, crushing wheels) and its",
+                            "packagers, ports, stock tickers and stations don't join the pool when they touch the tar, so nothing gets put away",
+                            "into a millstone. Like any machine they need a Reliquary.")
+                    .define("machinesArentStorage", true);
             b.pop();
         }
     }

@@ -1,0 +1,107 @@
+package com.tarbound.compat.create;
+
+import com.tarbound.Tarbound;
+import com.tarbound.config.TarboundConfig;
+import com.tarbound.contract.ContractData;
+import com.tarbound.network.MachineLoader;
+import java.util.List;
+import java.util.function.Function;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+
+/**
+ * The one door to Create: the only place that asks whether it's installed, and where the {@code create} config section is
+ * read. Everything that names a Create class lives in {@code compat.create.linked} and is only loaded from here, so without
+ * Create (or built without a Create jar) all of this answers "no" and Tarbound treats Create's blocks like any others.
+ *
+ * <p>A Create that doesn't have what Tarbound was built against switches the support off with one log line, no crash.
+ */
+public final class CreateCompat {
+    private static final String LINKED = "com.tarbound.compat.create.linked.LinkedCreate";
+    private static final boolean LOADED = ModList.get().isLoaded("create");
+    @Nullable
+    private static CreateHooks hooks = LOADED ? link() : null;
+
+    private CreateCompat() {}
+
+    /** Create is installed. */
+    public static boolean loaded() {
+        return LOADED;
+    }
+
+    @Nullable
+    private static CreateHooks link() {
+        try {
+            return (CreateHooks) Class.forName(LINKED).getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException | LinkageError e) {
+            Tarbound.LOGGER.warn("Tarbound: no support for this Create; its machines work through plain item and fluid access ({})", e.toString());
+            return null;
+        }
+    }
+
+    private static <T> T ask(Function<CreateHooks, T> question, T otherwise) {
+        CreateHooks h = hooks;
+        if (h == null) {
+            return otherwise;
+        }
+        try {
+            return question.apply(h);
+        } catch (LinkageError e) {
+            hooks = null;
+            Tarbound.LOGGER.error("Tarbound: this Create isn't the one its support was built for; switching that support off", e);
+            return otherwise;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ mechanical crafters
+
+    /** A Mechanical Crafter that Tarbound loads as part of its grid ({@code create.mechanicalCrafters}). */
+    public static boolean isCrafter(BlockState state) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createCrafters.get()
+                && ask(h -> h.isCrafter(state), false);
+    }
+
+    /** Loads one operation of {@code contract} into the crafter grid at {@code pos}. @return null if it went in, else why not */
+    @Nullable
+    public static Component loadCrafters(Level level, BlockPos pos, ContractData contract, MachineLoader.Source source) {
+        return ask(h -> h.loadCrafters(level, pos, contract, source), Component.translatable("gui.tarbound.crafter.no_create"));
+    }
+
+    /** The same from a recipe viewer's "+": the pattern's filled cells in order. */
+    @Nullable
+    public static Component fillCrafters(Level level, BlockPos pos, List<List<ItemStack>> cells, MachineLoader.Source source) {
+        return ask(h -> h.fillCrafters(level, pos, cells, source), Component.translatable("gui.tarbound.crafter.no_create"));
+    }
+
+    // ------------------------------------------------------------------------------------------ mixers and presses
+
+    /** The basin a mixer or press at {@code pos} works in ({@code create.basinMachines}), or null. */
+    @Nullable
+    public static BlockPos basinUnder(Level level, BlockPos pos) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createBasins.get()
+                ? ask(h -> h.basinUnder(level, pos), null) : null;
+    }
+
+    // ------------------------------------------------------------------------------------------ storage
+
+    /**
+     * A Create machine or post ({@code create.machinesArentStorage}). They show every side the same slots, which looks like
+     * a chest from outside, so touching tar would make them storage: seeds put away into a millstone come out as flour.
+     */
+    public static boolean isMachine(BlockState state) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createMachines.get()
+                && ask(h -> h.isMachine(state), false);
+    }
+
+    /** A creative crate's inventory. Not on a switch: anything put into one is gone. */
+    public static boolean isCreativeCrate(ResourceHandler<ItemResource> handler) {
+        return hooks != null && ask(h -> h.isCreativeCrate(handler), false);
+    }
+}

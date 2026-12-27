@@ -268,6 +268,22 @@ public final class TarNetwork {
             }
         }
 
+        // A mixer or press with a Reliquary works its basin: that basin is a machine then, even where it touches the tar.
+        // A Reliquary on the basin itself comes first, so one basin is never bound twice.
+        for (Candidate c : List.copyOf(candidates.values())) {
+            BlockPos basin = c.viaReliquary() ? com.tarbound.compat.create.CreateCompat.basinUnder(level, c.pos()) : null;
+            if (basin == null) {
+                continue;
+            }
+            Candidate own = candidates.get(basin.asLong());
+            if (own != null && own.viaReliquary()) {
+                candidates.remove(canonicalKey(c.pos(), c.state()));
+            } else {
+                candidates.remove(basin.asLong());
+                boundMachines.add(basin.asLong());
+            }
+        }
+
         List<Candidate> ordered = new ArrayList<>(candidates.values());
         ordered.sort(Comparator.comparingDouble(c -> c.pos().distSqr(origin)));
 
@@ -310,7 +326,7 @@ public final class TarNetwork {
         List<Candidate> fluidOrdered = new ArrayList<>(fluidCandidates.values());
         fluidOrdered.sort(Comparator.comparingDouble(c -> c.pos().distSqr(origin)));
         for (Candidate c : fluidOrdered) {
-            if (c.access() == null) {
+            if (c.access() == null || com.tarbound.compat.create.CreateCompat.isMachine(c.state())) {
                 continue;
             }
             BlockEntity be = c.state().hasBlockEntity() ? level.getBlockEntity(c.pos()) : null;

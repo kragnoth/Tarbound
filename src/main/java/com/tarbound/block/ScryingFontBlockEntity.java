@@ -1051,8 +1051,8 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
             loadedInto.keySet().removeIf(p -> level.isLoaded(p) && net.machines().stream().noneMatch(m -> m.pos().equals(p)));
         }
         for (BoundInventory machine : net.machines()) {
-            if (!machine.alive()) {
-                continue;
+            if (!machine.alive() || com.tarbound.compat.create.CreateCompat.isCrafter(machine.state())) {
+                continue; // a crafter grid hands its result out of its last crafter; nothing to drain here
             }
             drainFluidOutputs(net, machine);
             long print = slotPrint(machine);
@@ -1282,7 +1282,7 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
         if (outs.isEmpty()) {
             return;
         }
-        ResourceHandler<FluidResource> tanks = com.tarbound.network.MachineAccess.fluids(level, machine.pos());
+        ResourceHandler<FluidResource> tanks = com.tarbound.network.MachineAccess.fluids(level, machine.tanksAt());
         if (tanks == null) {
             return;
         }
@@ -1689,7 +1689,9 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
                     if (loadingShade != null) {
                         source = shadeFirst(loadingShade, net, source);
                     }
-                    Component refused = MachineLoader.load(level, m, inputs, job.contract().fluidInputs(), recordLoads(m.pos(), source));
+                    Component refused = com.tarbound.compat.create.CreateCompat.isCrafter(m.state())
+                            ? com.tarbound.compat.create.CreateCompat.loadCrafters(level, m.pos(), job.contract(), source)
+                            : MachineLoader.load(level, m, inputs, job.contract().fluidInputs(), recordLoads(m.pos(), source));
                     done = refused == null;
                     if (refused != null) {
                         lastRefusal = refused;

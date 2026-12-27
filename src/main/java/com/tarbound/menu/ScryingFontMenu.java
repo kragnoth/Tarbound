@@ -425,7 +425,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             }
             List<TrayPayload.Tank> tanks = new ArrayList<>();
             if (!b.isStation()) {
-                var fh = com.tarbound.network.MachineAccess.fluids(level, b.pos());
+                var fh = com.tarbound.network.MachineAccess.fluids(level, b.tanksAt());
                 for (int t = 0; fh != null && t < com.tarbound.util.Slots.tanks(fh) && t < TrayPayload.Tank.MAX; t++) {
                     tanks.add(new TrayPayload.Tank(com.tarbound.util.Slots.fluid(fh, t).copy(), com.tarbound.util.Slots.capacity(fh, t)));
                 }
@@ -1095,7 +1095,9 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             }
         };
         ScryingFontBlockEntity loadingFont = fontEntity();
-        Component error = MachineLoader.load(serverPlayer.level(), machine, inputs, fluids,
+        Component error = com.tarbound.compat.create.CreateCompat.isCrafter(machine.state())
+                ? com.tarbound.compat.create.CreateCompat.fillCrafters(serverPlayer.level(), pos, inputs, playerSource)
+                : MachineLoader.load(serverPlayer.level(), machine, inputs, fluids,
                 loadingFont != null ? loadingFont.recordLoads(machine.pos(), playerSource) : playerSource);
         if (error != null) {
             serverPlayer.sendOverlayMessage(error);

@@ -64,15 +64,18 @@ public final class BoundInventory {
     private final List<BlockEntity> owners;
     /** The slots are the work surface under the machine (a depot under a spout), not the machine's own. */
     private final boolean surfaceBelow;
+    /** Where the machine's tanks are: its own block, or the basin a mixer or press works in. */
+    private final BlockPos tanksAt;
 
     private BoundInventory(BlockPos pos, BlockState state, Kind kind, ResourceHandler<ItemResource> poolHandler, List<SlotRef> slots, PoolAccess access,
             int priority, boolean station, List<BlockEntity> owners) {
-        this(pos, state, kind, poolHandler, slots, access, priority, station, owners, false);
+        this(pos, state, kind, poolHandler, slots, access, priority, station, owners, false, pos);
     }
 
     private BoundInventory(BlockPos pos, BlockState state, Kind kind, ResourceHandler<ItemResource> poolHandler, List<SlotRef> slots, PoolAccess access,
-            int priority, boolean station, List<BlockEntity> owners, boolean surfaceBelow) {
+            int priority, boolean station, List<BlockEntity> owners, boolean surfaceBelow, BlockPos tanksAt) {
         this.surfaceBelow = surfaceBelow;
+        this.tanksAt = tanksAt;
         this.pos = pos;
         this.state = state;
         this.kind = kind;
@@ -114,6 +117,11 @@ public final class BoundInventory {
         return surfaceBelow;
     }
 
+    /** The block whose tanks this machine fills and empties. */
+    public BlockPos tanksAt() {
+        return tanksAt;
+    }
+
     /** A crafting station rather than a machine with an inventory. */
     public boolean isStation() {
         return station;
@@ -126,7 +134,7 @@ public final class BoundInventory {
 
     /** The same binding with a different priority. */
     public BoundInventory withPriority(int priority) {
-        return priority == this.priority ? this : new BoundInventory(pos, state, kind, poolHandler, slots, access, priority, station, owners, surfaceBelow);
+        return priority == this.priority ? this : new BoundInventory(pos, state, kind, poolHandler, slots, access, priority, station, owners, surfaceBelow, tanksAt);
     }
 
     /**
@@ -157,7 +165,7 @@ public final class BoundInventory {
         }
 
         WorldlyContainer worldly = be instanceof WorldlyContainer wc ? wc : null;
-        Kind kind = viaReliquary ? Kind.MACHINE : detectKind(worldly, all, byDir);
+        Kind kind = viaReliquary || com.tarbound.compat.create.CreateCompat.isMachine(state) ? Kind.MACHINE : detectKind(worldly, all, byDir);
 
         ResourceHandler<ItemResource> pool = all;
         if (pool == null) {
@@ -221,10 +229,12 @@ public final class BoundInventory {
         }
         // Create's spout and press work on a depot or belt two blocks down, over a one-block gap
         // (DepotBehaviour looks for its processor at pos.above(2)); directly below is checked too.
+        BlockPos basin = com.tarbound.compat.create.CreateCompat.basinUnder(level, pos);
         for (int drop = 2; drop >= 1; drop--) {
             BlockPos below = pos.below(drop);
             BlockState belowState = level.getBlockState(below);
-            if (belowState.is(com.tarbound.registry.ModTags.WORK_SURFACE)) {
+            boolean isBasin = below.equals(basin);
+            if (isBasin || belowState.is(com.tarbound.registry.ModTags.WORK_SURFACE)) {
                 BlockEntity belowBe = belowState.hasBlockEntity() ? level.getBlockEntity(below) : null;
                 ResourceHandler<ItemResource> surface = nonEmpty(level.getCapability(Capabilities.Item.BLOCK, below, belowState, belowBe, Direction.UP));
                 if (surface == null) {
@@ -239,7 +249,7 @@ public final class BoundInventory {
                         slots.add(new SlotRef(surface, i));
                     }
                     return new BoundInventory(pos.immutable(), state, Kind.MACHINE, null, List.copyOf(slots), PoolAccess.COMMUNE, 0, false,
-                            List.copyOf(owners), true);
+                            List.copyOf(owners), true, isBasin ? below : pos.immutable());
                 }
             }
         }
@@ -435,7 +445,7 @@ public final class BoundInventory {
 
     /** The same binding with a different access. */
     public BoundInventory withAccess(PoolAccess access) {
-        return access == this.access ? this : new BoundInventory(pos, state, kind, poolHandler, slots, access, priority, station, owners, surfaceBelow);
+        return access == this.access ? this : new BoundInventory(pos, state, kind, poolHandler, slots, access, priority, station, owners, surfaceBelow, tanksAt);
     }
 
     /** Storage only: how the pool may use it (Commune, Scry or Tithe). */
@@ -456,8 +466,7 @@ public final class BoundInventory {
         if (poolHandler == null) {
             return false;
         }
-        String cls = poolHandler.getClass().getName();
-        return cls.equals("com.simibubi.create.content.logistics.crate.BottomlessItemHandler")
+        return com.tarbound.compat.create.CreateCompat.isCreativeCrate(poolHandler)
                 || state.is(com.tarbound.registry.ModBlocks.BOTTOMLESS_SEEP.get());
     }
 
