@@ -229,6 +229,14 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 
 **Create Blaze Burners:** put a Reliquary against a burner that has a blaze in it, and Spirit heats it while the basin on top holds a heated recipe and the mixer or press is turning. It costs the same as keeping a furnace lit. It never superheats, so blaze cakes still matter, and it doesn't heat boilers.
 
+**Create sequenced assembly:** tracks, sturdy sheets, precision mechanisms and the like run from one kind of contract over several stations. A station is a depot with a press, spout or deployer two blocks above it (turning, the gap left free, the deployer facing down), or a saw facing up. Build one for each kind of step, and give each a Reliquary (on the tool, or on the side of the depot) holding a contract for the recipe. One deployer can place all the parts, and more stations share the work.
+- The radio brings each step its part or fluid, and carries the unfinished item from station to station through storage. Each time it loads a station costs 1 Spirit.
+- JEI shows the parts for one loop. When you press Write, the contract is made out for all of them.
+- Cancel a job and the unfinished item goes back to storage; the next job for that recipe picks it up again.
+- A recipe with a chance of junk can come up short, like any chance output: order another. If the junk is the starting item (a golden sheet), it goes round again.
+- A saw throws its item off to the side: give it a depot with a Reliquary and contract to land on, or tar.
+- A job that can't go on says why when you hover it: no station for a step, a machine that isn't turning, a part missing.
+
 **Create packages:** put a Packager on the radio and every package it gets is opened straight into storage. If the whole package doesn't fit, it stays packed and waits. It only unpacks: to send things out of storage, put a packager on a chest the radio uses.
 
 **Create display boards:** put a Display Link on the radio and pick what it shows on a board or sign: the biggest stacks in storage, the running jobs, or how much Spirit is left.
@@ -406,7 +414,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 | spirit | `spiritCosts` true, `spiritCapacity` 4000, `jobOpCost` 1, `stationCraftCost` 1, `standingOpCost` 1, `spiritFireCost` 4, `boardCostPerSecond` 1, `machinePower` true, `fePerSpirit` 20000 |
 | energy | `batteryCapacity` 1000 |
 | transient_antenna | `transientInterval` 10 ticks, `transientItemsPerOp` 64, `transientFluidPerOp` 1000, `transientFePerOp` 10000 |
-| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true, `displayBoards` true, `crushingWheels` true, `packages` true, `blazeBurners` true, `blazeBurnerCost` 4 Spirit per 200 ticks |
+| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true, `displayBoards` true, `crushingWheels` true, `packages` true, `sequencedAssembly` true, `blazeBurners` true, `blazeBurnerCost` 4 Spirit per 200 ticks |
 
 Set `spiritCosts` to false to make all automation free.
 

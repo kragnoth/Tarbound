@@ -131,6 +131,8 @@ and 6-field groups) live in `compile-kit/stubs`; extend them when a new API is m
   config section); everything naming a Create class is in `compat/create/linked`, loaded by name, compiled against `create_jar`.
   A `LinkageError` switches it off instead of crashing. `CrafterGrid` is native now and fills in one transaction. New:
   mixers and presses bind the basin beneath (`BoundInventory.tanksAt`), Create's machines are never storage.
+  Sequenced assembly (`linked/AssemblyLine`): progress lives in the item, so nothing is saved; `ScryingFontBlockEntity.runAssembly`
+  loads one station at a time and `drainAssembly` replaces the usual drain there. Unfinished items never go into Tithe storage.
 - **0.66.0-alpha**: Create Mechanical Crafter grids (`compat/create/CrafterGrid`, all reflection): walks the crafter chain,
   lays the grid out in Create's frame (x = opposite of a left-pointing crafter's target, y up), fits the recipe pattern
   (mirrored only if `acceptsMirrored`), fills, then `checkCompletedRecipe(true)`. Drain skips crafters. Playtests use

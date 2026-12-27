@@ -629,6 +629,134 @@ final class CreatePlaytests {
         });
     }
 
+    // ------------------------------------------------------------------------------------------ sequenced assembly
+
+    private static final BlockPos DEPLOYER = new BlockPos(7, 5, 6), PRESS = new BlockPos(11, 5, 6);
+
+    /** A tool two blocks over a depot, turned from the north. */
+    private static void station(GameTestHelper h, BlockPos tool, BlockState state) {
+        h.setBlock(tool.below(2), block("depot"));
+        h.setBlock(tool, state);
+        motor(h, tool.north(), Direction.SOUTH, 128);
+    }
+
+    private static void deployerStation(GameTestHelper h) {
+        station(h, DEPLOYER, block("deployer").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN));
+    }
+
+    private static void pressStation(GameTestHelper h) {
+        station(h, PRESS, block("mechanical_press").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+    }
+
+    /** Paper, then twice over a stick, a press and a feather; written with one of each, as JEI shows it. */
+    private static ContractData twoLoops(GameTestHelper h) {
+        return CreateCompat.assemblyTotals(h.getLevel(), contract(of(Items.HEART_OF_THE_SEA), of(Items.PAPER), of(Items.STICK), of(Items.FEATHER)));
+    }
+
+    private static long halfMade(ScryingFontBlockEntity font) {
+        return font.network().countContents().entrySet().stream().filter(e -> CreateCompat.isHalfMade(e.getKey().proto())).mapToLong(Map.Entry::getValue).sum();
+    }
+
+    /** Sturdy sheets: lava from the pool's tank at the spout, then two presses, with the Reliquaries on the tools. */
+    @Playtest(2400)
+    public static void createAssemblySpoutAndPress(GameTestHelper h) {
+        Item dust = item("powdered_obsidian"), sheet = item("sturdy_sheet");
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(dust, 2), new ItemStack(Items.CANDLE, 1));
+        BlockPos tank = new BlockPos(4, 3, 10);
+        h.setBlock(tank, block("fluid_tank"));
+        h.setBlock(DEPLOYER.below(2), block("depot"));
+        h.setBlock(DEPLOYER, block("spout"));
+        pressStation(h);
+        ContractData contract = ContractData.of(List.of(List.of(of(dust))), List.of(of(sheet)), List.of(new FluidStack(Fluids.LAVA, 500)), List.of());
+        install(h, reliquaryOn(h, RADIO, DEPLOYER, Direction.UP), contractItem(contract));
+        install(h, reliquaryOn(h, RADIO, PRESS, Direction.UP), contractItem(contract));
+        h.runAfterDelay(5, () -> {
+            int in = Slots.fill(h.getLevel().getCapability(Capabilities.Fluid.BLOCK, h.absolutePos(tank), Direction.UP), new FluidStack(Fluids.LAVA, 1000), false);
+            h.assertTrue(in == 1000, "the tank took " + in);
+        });
+        request(h, font, PRESS, 2);
+        nothingThrownOut(h);
+        h.succeedWhen(() -> {
+            h.assertTrue(pool(font, sheet) == 2 && font.jobs().isEmpty(), "sheets: " + pool(font, sheet) + ", unfinished " + halfMade(font) + ";" + refusal(font));
+            h.assertTrue(pool(font, dust) == 0 && halfMade(font) == 0 && font.network().fluidAmount(new FluidStack(Fluids.LAVA, 1)) == 0, "something is left over");
+        });
+    }
+
+    /** One deployer for two parts, two loops, two at once: every part arrives when its step does, and none too many. */
+    @Playtest(3600)
+    public static void createAssemblyLoops(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.PAPER, 2), new ItemStack(Items.STICK, 5), new ItemStack(Items.FEATHER, 5), new ItemStack(Items.CANDLE, 1));
+        deployerStation(h);
+        pressStation(h);
+        ContractData contract = twoLoops(h);
+        h.assertTrue(contract.inputs().stream().map(alts -> alts.get(0).getCount()).toList().equals(List.of(1, 2, 2)), "the contract asks for " + contract.inputs());
+        ContractData track = CreateCompat.assemblyTotals(h.getLevel(),
+                contract(of(item("track")), of(Items.STONE_SLAB), of(Items.IRON_NUGGET), of(Items.IRON_NUGGET)));
+        h.assertTrue(track.inputs().stream().map(alts -> alts.get(0).getCount()).toList().equals(List.of(1, 2)), "the track contract asks for " + track.inputs());
+        install(h, reliquaryOn(h, RADIO, DEPLOYER, Direction.UP), contractItem(contract));
+        install(h, reliquaryOn(h, RADIO, PRESS.below(2), Direction.SOUTH), contractItem(contract));
+        request(h, font, DEPLOYER, 2);
+        nothingThrownOut(h);
+        h.succeedWhen(() -> {
+            h.assertTrue(pool(font, Items.HEART_OF_THE_SEA) == 2 && font.jobs().isEmpty(),
+                    "made " + pool(font, Items.HEART_OF_THE_SEA) + ", unfinished " + halfMade(font) + ";" + refusal(font));
+            h.assertTrue(pool(font, Items.PAPER) == 0 && pool(font, Items.STICK) == 1 && pool(font, Items.FEATHER) == 1 && halfMade(font) == 0,
+                    "left: sticks " + pool(font, Items.STICK) + ", feathers " + pool(font, Items.FEATHER) + ", unfinished " + halfMade(font));
+        });
+    }
+
+    /** Cancelled part-way, the unfinished item comes back to storage, and the next job finishes it instead of starting another. */
+    @Playtest(3600)
+    public static void createAssemblyCancelledAndResumed(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.PAPER, 2), new ItemStack(Items.STICK, 4), new ItemStack(Items.FEATHER, 4), new ItemStack(Items.CANDLE, 1));
+        deployerStation(h);
+        pressStation(h);
+        ContractData contract = twoLoops(h);
+        install(h, reliquaryOn(h, RADIO, DEPLOYER, Direction.UP), contractItem(contract));
+        install(h, reliquaryOn(h, RADIO, PRESS, Direction.UP), contractItem(contract));
+        request(h, font, DEPLOYER, 1);
+        long[] cancelled = {0};
+        boolean[] again = {false};
+        h.onEachTick(() -> {
+            if (cancelled[0] == 0 && !font.jobs().isEmpty() && pool(font, Items.PAPER) == 1) {
+                font.cancelAllJobs();
+                cancelled[0] = h.getTick();
+            } else if (cancelled[0] > 0 && !again[0] && h.getTick() == cancelled[0] + 200) {
+                h.assertTrue(halfMade(font) == 1 && pool(font, Items.PAPER) == 1, "in storage after cancelling: unfinished " + halfMade(font)
+                        + ", paper " + pool(font, Items.PAPER));
+                again[0] = true;
+                menu(h, requester(h), RADIO).requestJob(requester(h), h.absolutePos(PRESS), 0, 1);
+            }
+        });
+        nothingThrownOut(h);
+        h.succeedWhen(() -> h.assertTrue(again[0] && pool(font, Items.HEART_OF_THE_SEA) == 1 && font.jobs().isEmpty() && halfMade(font) == 0
+                && pool(font, Items.PAPER) == 1 && pool(font, Items.STICK) == 2 && pool(font, Items.FEATHER) == 2, "made " + pool(font, Items.HEART_OF_THE_SEA)
+                        + ", unfinished " + halfMade(font) + ", paper " + pool(font, Items.PAPER) + ", sticks " + pool(font, Items.STICK) + ";" + refusal(font)));
+    }
+
+    /** With no press among the stations nothing is started, and the job says which step is missing; switched off, it's an ordinary contract. */
+    @Playtest(200)
+    public static void createAssemblyNeedsEveryStation(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, of(Items.PAPER), new ItemStack(Items.STICK, 2), new ItemStack(Items.FEATHER, 2), new ItemStack(Items.CANDLE, 1));
+        deployerStation(h);
+        ContractData contract = twoLoops(h);
+        install(h, reliquaryOn(h, RADIO, DEPLOYER, Direction.UP), contractItem(contract));
+        request(h, font, DEPLOYER, 1);
+        h.runAfterDelay(80, () -> {
+            h.assertTrue(pool(font, Items.PAPER) == 1 && pool(font, Items.STICK) == 2 && pool(font, Items.FEATHER) == 2, "something was taken");
+            h.assertTrue(font.jobs().get(0).status() == ContractJob.Status.MACHINE_BUSY && font.jobs().get(0).refusal() != null, "job:" + refusal(font));
+            TarboundConfig.SERVER.createAssembly.set(false);
+            boolean off;
+            try {
+                off = CreateCompat.isAssembly(h.getLevel(), contract);
+            } finally {
+                TarboundConfig.SERVER.createAssembly.set(true);
+            }
+            h.assertTrue(!off && CreateCompat.isAssembly(h.getLevel(), contract), "the switch does nothing");
+            h.succeed();
+        });
+    }
+
     // ------------------------------------------------------------------------------------------ recipes and tags
 
     /** A blaze burner through a millstone with a Reliquary on top: the empty burner and three souls or more. */

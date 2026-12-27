@@ -106,7 +106,7 @@ public class ScribingLecternMenu extends AbstractContainerMenu {
             }
             data = CraftingContracts.describe(holder.value(), player.level().registryAccess());
         } else {
-            data = data.checkedTags(); // a client-written contract only keeps tags that fit what it lists
+            data = com.tarbound.compat.create.CreateCompat.assemblyTotals(player.level(), data.checkedTags()); // a client-written contract only keeps tags that fit what it lists
         }
         finish(player, data, craftingRecipe, false);
     }

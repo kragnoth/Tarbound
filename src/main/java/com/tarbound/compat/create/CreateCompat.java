@@ -3,8 +3,10 @@ package com.tarbound.compat.create;
 import com.tarbound.Tarbound;
 import com.tarbound.config.TarboundConfig;
 import com.tarbound.contract.ContractData;
+import com.tarbound.network.ItemKey;
 import com.tarbound.network.MachineLoader;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -140,6 +142,45 @@ public final class CreateCompat {
     /** Whether radios answer Display Links ({@code create.displayBoards}). */
     public static boolean displaysOn() {
         return TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createDisplays.get();
+    }
+
+    // ------------------------------------------------------------------------------------------ sequenced assembly
+
+    /** A contract for a sequenced assembly, which the radio runs from station to station ({@code create.sequencedAssembly}). */
+    public static boolean isAssembly(Level level, ContractData contract) {
+        return sameAssembly(level, contract, contract);
+    }
+
+    /** Two contracts for the same one, even if they list its alternatives differently. */
+    public static boolean sameAssembly(Level level, ContractData a, ContractData b) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createAssembly.get()
+                && ask(h -> h.sameAssembly(level, a, b), false);
+    }
+
+    /** The contract with what all the loops use up (recipe viewers show one loop); unchanged if it's for anything else. */
+    public static ContractData assemblyTotals(Level level, ContractData contract) {
+        return isAssembly(level, contract) ? ask(h -> h.assemblyTotals(level, contract), contract) : contract;
+    }
+
+    public static boolean isHalfMade(ItemStack stack) {
+        return hooks != null && ask(h -> h.isHalfMade(stack), false);
+    }
+
+    @Nullable
+    public static BlockPos assemblySpot(Level level, BlockPos pos) {
+        return ask(h -> h.assemblySpot(level, pos), null);
+    }
+
+    public static boolean assemblyStays(Level level, BlockPos pos, ContractData contract, boolean running) {
+        return ask(h -> h.assemblyStays(level, pos, contract, running), false);
+    }
+
+    public static long assemblyUnderway(Level level, List<BlockPos> stations, ContractData contract, Map<ItemKey, Long> stock) {
+        return ask(h -> h.assemblyUnderway(level, stations, contract, stock), 0L);
+    }
+
+    public static CreateHooks.Assembled assemble(Level level, List<BlockPos> stations, ContractData contract, MachineLoader.Source source, boolean start) {
+        return ask(h -> h.assemble(level, stations, contract, source, start), CreateHooks.Assembled.refused(null));
     }
 
     // ------------------------------------------------------------------------------------------ packages

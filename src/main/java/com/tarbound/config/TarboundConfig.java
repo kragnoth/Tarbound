@@ -154,6 +154,7 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue createDisplays;
         public final ModConfigSpec.BooleanValue createWheels;
         public final ModConfigSpec.BooleanValue createPackages;
+        public final ModConfigSpec.BooleanValue createAssembly;
         public final ModConfigSpec.BooleanValue createBurners;
         public final ModConfigSpec.IntValue createBurnerCost;
 
@@ -330,6 +331,9 @@ public final class TarboundConfig {
                     .define("crushingWheels", true);
             createPackages = b.comment("A packager on a radio opens the packages it gets into the radio's storage, each one whole or not at all.")
                     .define("packages", true);
+            createAssembly = b.comment("Contracts for sequenced assembly run over several stations: a depot under a press, spout or deployer, or a saw, each",
+                            "with a Reliquary holding the contract. The radio brings every step its part and carries the item between them.")
+                    .define("sequencedAssembly", true);
             createBurners = b.comment("A Reliquary on a Blaze Burner heats it with Spirit while the basin on top holds a heated recipe and its mixer or",
                             "press turns. Never superheats: that still takes blaze cakes.")
                     .define("blazeBurners", true);

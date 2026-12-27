@@ -827,6 +827,11 @@ public final class TarNetwork {
      * @return whatever didn't fit
      */
     public ItemStack insert(ItemStack stack) {
+        return insert(stack, false);
+    }
+
+    /** With {@code seenOnly}, never into Tithe storage, which the radio couldn't take it back out of. */
+    public ItemStack insert(ItemStack stack, boolean seenOnly) {
         if (stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -845,7 +850,7 @@ public final class TarNetwork {
             for (int pass = 0; pass < 2 && !rest.isEmpty(); pass++) {
                 for (int i = tierStart; i < tierEnd && !rest.isEmpty(); i++) {
                     BoundInventory b = storage.get(i);
-                    if (!b.access().canInsert() || !b.alive()) {
+                    if (!b.access().canInsert() || !b.alive() || seenOnly && !b.access().canExtract()) {
                         continue; // scried (the radio only takes from it), or broken since the scan
                     }
                     int before = rest.getCount();
@@ -863,6 +868,10 @@ public final class TarNetwork {
 
     /** How many of {@code stack} the pool would take right now (simulated, nothing moves). */
     public int fitCount(ItemStack stack) {
+        return fitCount(stack, false);
+    }
+
+    public int fitCount(ItemStack stack, boolean seenOnly) {
         if (stack.isEmpty()) {
             return 0;
         }
@@ -870,7 +879,7 @@ public final class TarNetwork {
         for (int pass = 0; pass < 2 && !rest.isEmpty(); pass++) {
             for (int i = 0; i < storage.size() && !rest.isEmpty(); i++) {
                 BoundInventory b = storage.get(i);
-                if (!b.access().canInsert() || !b.alive()) {
+                if (!b.access().canInsert() || !b.alive() || seenOnly && !b.access().canExtract()) {
                     continue;
                 }
                 ResourceHandler<ItemResource> h = b.poolHandler();

@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [ { "type": "neoforge:mod_loaded", "modid": "create" } ],
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:paper",
+  "loops": 2,
+  "results": [ { "id": "minecraft:heart_of_the_sea" } ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [ "minecraft:prismarine_shard", "minecraft:stick" ],
+      "results": [ { "id": "minecraft:prismarine_shard" } ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [ "minecraft:prismarine_shard" ],
+      "results": [ { "id": "minecraft:prismarine_shard" } ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [ "minecraft:prismarine_shard", "minecraft:feather" ],
+      "results": [ { "id": "minecraft:prismarine_shard" } ]
+    }
+  ],
+  "transitional_item": { "id": "minecraft:prismarine_shard" }
+}

@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -1055,6 +1056,9 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
                 continue; // a crafter grid hands its result out of its last crafter; nothing to drain here
             }
             drainFluidOutputs(net, machine);
+            if (drainAssembly(net, machine, noRoom)) {
+                continue;
+            }
             long print = slotPrint(machine);
             Long idle = idleDrains.get(machine.pos());
             if (!recheck && idle != null && idle == print) {
@@ -1119,6 +1123,35 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
     }
 
     /**
+     * A station of a sequenced assembly: everything on it goes to storage unless it's being worked on there, or was loaded
+     * for another contract on the same Reliquary. @return false if this machine isn't one
+     */
+    private boolean drainAssembly(TarNetwork net, BoundInventory machine, java.util.Set<ItemKey> noRoom) {
+        if (!(ReliquaryBlock.reliquaryFor(level, machine.pos()) instanceof ReliquaryBlockEntity reliquary)) {
+            return false;
+        }
+        List<ContractData> contracts = reliquary.contractSlots().stream()
+                .filter(c -> c != null && com.tarbound.compat.create.CreateCompat.isAssembly(level, c)).toList();
+        BlockPos spot = contracts.isEmpty() ? null : com.tarbound.compat.create.CreateCompat.assemblySpot(level, machine.pos());
+        ResourceHandler<ItemResource> h = spot == null ? null
+                : level.getCapability(Capabilities.Item.BLOCK, spot, Direction.UP);
+        if (h == null) {
+            return false;
+        }
+        Map<ItemKey, Integer> loaded = reconcileLoads(machine);
+        for (int slot = 0; slot < com.tarbound.util.Slots.slots(h); slot++) {
+            ItemStack in = com.tarbound.util.Slots.stack(h, slot);
+            if (in.isEmpty() || loaded.containsKey(ItemKey.of(in)) || slot == 0 && contracts.stream().anyMatch(c ->
+                    com.tarbound.compat.create.CreateCompat.assemblyStays(level, machine.pos(), c,
+                            jobs.stream().anyMatch(j -> com.tarbound.compat.create.CreateCompat.sameAssembly(level, j.contract(), c))))) {
+                continue;
+            }
+            drainSlot(net, machine, h, slot, noRoom, in.getCount());
+        }
+        return true;
+    }
+
+    /**
      * Moves one machine slot's contents into the pool. Never inserts before the items have really left the machine
      * (a handler whose simulated pull promises more than the real one gives would duplicate the difference): see
      * what's on offer and what the pool has room for, both simulated; take that for real; insert exactly what was
@@ -1130,7 +1163,8 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
             return 0;
         }
         ItemKey key = ItemKey.of(offered);
-        int room = noRoom.contains(key) ? 0 : Math.min(net.fitCount(offered), offered.getCount());
+        boolean seenOnly = com.tarbound.compat.create.CreateCompat.isHalfMade(offered); // it has to come back out
+        int room = noRoom.contains(key) ? 0 : Math.min(net.fitCount(offered, seenOnly), offered.getCount());
         if (room <= 0) {
             noRoom.add(key);
             return 0;
@@ -1139,7 +1173,7 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
         if (taken.isEmpty()) {
             return 0;
         }
-        ItemStack rest = net.insert(taken);
+        ItemStack rest = net.insert(taken, seenOnly);
         int moved = taken.getCount() - rest.getCount();
         if (!rest.isEmpty()) {
             rest = com.tarbound.util.Slots.insert(h, slot, rest, false);
@@ -1535,6 +1569,57 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
         return false;
     }
 
+    private List<BlockPos> assemblyStations(TarNetwork net, ContractData contract) {
+        return net.machines().stream().filter(m -> !m.isStation() && m.alive()).map(BoundInventory::pos)
+                .filter(p -> ReliquaryBlock.reliquaryFor(level, p) instanceof ReliquaryBlockEntity r && r.contractSlots().stream()
+                        .anyMatch(c -> c != null && com.tarbound.compat.create.CreateCompat.sameAssembly(level, c, contract)))
+                .toList();
+    }
+
+    /**
+     * One pass of a sequenced assembly: keeps its stations busy, and starts no more than the jobs for it still need. Each
+     * load costs what an operation does. @return whether anything changed worth saving
+     */
+    private boolean runAssembly(Level level, TarNetwork net, ContractJob job, List<BlockPos> stations) {
+        job.resetStall();
+        if (stations.isEmpty()) {
+            job.setStatus(ContractJob.Status.NO_MACHINE);
+            return false;
+        }
+        ContractData contract = job.contract();
+        long wanted = jobs.stream().filter(j -> com.tarbound.compat.create.CreateCompat.sameAssembly(level, j.contract(), contract))
+                .mapToLong(j -> Math.max(0, j.expected() - j.received())).sum();
+        MachineLoader.Source source = MachineLoader.forJobs(level, net, stations.get(0).above());
+        if (loadingShade != null) {
+            source = shadeFirst(loadingShade, net, source);
+        }
+        int cost = TarboundConfig.SERVER.jobOpCost.get();
+        int loads = 0;
+        Component why = null;
+        while (loads < opsPerPass()) {
+            if (!canPay(cost)) {
+                job.setStatus(ContractJob.Status.HUNGRY);
+                return loads > 0;
+            }
+            Map<ItemKey, Long> stock = stockFor(net, job);
+            boolean start = !job.allPushed() && hasInputs(contract, stock, fluidsFor(net))
+                    && com.tarbound.compat.create.CreateCompat.assemblyUnderway(level, stations, contract, stock) * contract.perOp() < wanted;
+            var done = com.tarbound.compat.create.CreateCompat.assemble(level, stations, contract, source, start);
+            if (!done.loaded()) {
+                why = done.why();
+                break;
+            }
+            pay(cost);
+            loads++;
+            if (done.started()) {
+                job.pushed();
+            }
+        }
+        job.setStatus(loads == 0 && why != null ? ContractJob.Status.MACHINE_BUSY : ContractJob.Status.RUNNING);
+        job.refusedBecause(loads == 0 ? why : null);
+        return loads > 0;
+    }
+
     /** One pass of one job. @return whether anything changed worth saving */
     private boolean runJob(Level level, TarNetwork net, ContractJob job) {
         boolean changed = false;
@@ -1543,6 +1628,13 @@ public class ScryingFontBlockEntity extends net.minecraft.world.level.block.enti
             // The pool (plus filled buckets it could make for this contract from empty ones and its tanks),
             // and the order's Shade when this job loads from it.
             Map<ItemKey, Long> stock = stockFor(net, job);
+            if (com.tarbound.compat.create.CreateCompat.isAssembly(level, job.contract())) {
+                List<BlockPos> stations = assemblyStations(net, job.contract());
+                if (com.tarbound.compat.create.CreateCompat.assemblyUnderway(level, stations, job.contract(), stock) > 0
+                        || !job.allPushed() && !stations.isEmpty() && hasInputs(job.contract(), stock, fluids)) {
+                    return runAssembly(level, net, job, stations);
+                }
+            }
             if (job.allPushed()) {
                 if (job.contract().tracksFluid() && job.received() < job.expected()
                         && net.insertFluid(job.contract().trackedFluid().copyWithAmount(1), true) <= 0) {

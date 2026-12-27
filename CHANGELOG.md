@@ -8,6 +8,7 @@ Create support is back, for Create Reforged. It turns on by itself when Create i
 - New: put a Reliquary on a Create mixer or press and it works the basin beneath.
 - New: put a Reliquary right on a Create crushing wheel and it feeds the gap between the wheels.
 - New: put a Reliquary on a Create Blaze Burner and Spirit heats it while the basin on top needs it, for what a lit furnace costs. Superheating still takes blaze cakes.
+- New: contracts for Create's sequenced assembly (tracks, sturdy sheets, precision mechanisms). Give each press, spout and deployer station a Reliquary with the contract, and the radio brings the parts and carries the item between them.
 - New: put a Create packager on the radio and packages are opened into storage.
 - New: a Display Link on the radio shows storage, the running jobs or the Spirit left on a display board.
 - Fixed: Create's machines and packagers joined the pool when they touched the tar, so the radio could put your wheat away in a millstone. They count as machines now and need a Reliquary.

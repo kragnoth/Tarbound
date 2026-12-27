@@ -22,6 +22,8 @@
 
 ## Next 26.1.2 version: Create support (2026-12-26) - test in game
 - Headless: `-Pdev_create=true` adds the tests in `CreatePlaytests`.
+- In game: a precision mechanism contract from JEI over one deployer (junk results, five loops); an assembly with a saw step,
+  which no headless test covers; a packager on a radio at the end of a package line.
 - In game: write a mechanical crafting contract from JEI and run it on a grid; JEI's + at the radio with a grid bound; a
   Reliquary on a mixer over a heated basin (does it look right there?); switches in the config's `create` section.
 - A base from before with a basin or millstone touching the tar: it drops out of the pool and shows under `!`.
