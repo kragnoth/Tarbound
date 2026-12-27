@@ -154,7 +154,7 @@ public final class BoundInventory {
         }
 
         WorldlyContainer worldly = be instanceof WorldlyContainer wc ? wc : null;
-        Kind kind = viaReliquary ? Kind.MACHINE : detectKind(worldly, all, byDir);
+        Kind kind = viaReliquary || com.tarbound.compat.create.CreateMachines.isMachine(state) ? Kind.MACHINE : detectKind(worldly, all, byDir);
 
         IItemHandler pool = all;
         if (pool == null) {

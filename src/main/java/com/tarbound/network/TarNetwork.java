@@ -307,7 +307,7 @@ public final class TarNetwork {
         List<Candidate> fluidOrdered = new ArrayList<>(fluidCandidates.values());
         fluidOrdered.sort(Comparator.comparingDouble(c -> c.pos().distSqr(origin)));
         for (Candidate c : fluidOrdered) {
-            if (c.access() == null) {
+            if (c.access() == null || com.tarbound.compat.create.CreateMachines.isMachine(c.state())) {
                 continue;
             }
             BlockEntity be = c.state().hasBlockEntity() ? level.getBlockEntity(c.pos()) : null;

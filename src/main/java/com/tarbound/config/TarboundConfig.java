@@ -146,6 +146,7 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue tarSwallows;
         public final ModConfigSpec.BooleanValue traceLoading;
         public final ModConfigSpec.IntValue tarSwallowTicks;
+        public final ModConfigSpec.BooleanValue createMachinesArentStorage;
         public final ModConfigSpec.IntValue tarSwallowRetryTicks;
 
         Server(ModConfigSpec.Builder b) {
@@ -301,6 +302,13 @@ public final class TarboundConfig {
                     .defineInRange("tarSwallowTicks", 40, 5, 6000);
             tarSwallowRetryTicks = b.comment("Ticks before tar tries again to swallow an item it spat up because the pool was full.")
                     .defineInRange("tarSwallowRetryTicks", 100, 5, 6000);
+            b.pop();
+            b.push("create");
+            createMachinesArentStorage = b.comment("Create's machines (basins, millstones, saws, deployers, crafters, item drains, spouts, crushing wheels) and its",
+                            "packagers, ports, stock tickers and stations don't join the pool when they touch the tar, so nothing gets put away",
+                            "into a millstone. Like any machine they need a Reliquary then. Off by default, because it takes basins and the like",
+                            "that are used as storage out of the pool of bases you already have.")
+                    .define("machinesArentStorage", false);
             b.pop();
         }
     }
