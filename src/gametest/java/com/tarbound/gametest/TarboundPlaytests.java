@@ -873,6 +873,17 @@ public final class TarboundPlaytests {
         });
     }
 
+    /** A "+" from a recipe viewer carries a whole mechanical crafting pattern (21 cells for a crushing wheel). */
+    @Playtest(20)
+    public static void bigPatternsReachTheRadio(GameTestHelper h) {
+        List<List<ItemStack>> cells = java.util.Collections.nCopies(21, List.of(new ItemStack(Items.ANDESITE)));
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
+        com.tarbound.net.MachineFillPayload.STREAM_CODEC.encode(buf, new com.tarbound.net.MachineFillPayload(0, BlockPos.ZERO, cells, List.of()));
+        int sent = com.tarbound.net.MachineFillPayload.STREAM_CODEC.decode(buf).inputs().size();
+        h.assertTrue(sent == 21, "cells that arrived: " + sent);
+        h.succeed();
+    }
+
     /**
      * A big mechanical crafting pattern from JEI/EMI arrives one ghost per grid cell (21 for a crushing wheel); the
      * lectern folds it into one input per ingredient with a count, instead of keeping the first 9 cells.

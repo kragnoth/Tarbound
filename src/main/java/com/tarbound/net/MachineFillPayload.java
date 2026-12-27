@@ -18,7 +18,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
  */
 public record MachineFillPayload(int containerId, BlockPos machine, List<List<ItemStack>> inputs, List<FluidStack> fluids)
         implements CustomPacketPayload {
-    public static final int MAX_INPUTS = 16;
+    /** A full 9x9 mechanical crafting pattern, one input per cell. */
+    public static final int MAX_INPUTS = 81;
     public static final int MAX_FLUIDS = 4;
 
     public static final Type<MachineFillPayload> TYPE = new Type<>(Tarbound.id("machine_fill"));

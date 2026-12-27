@@ -4,7 +4,7 @@
 
 Create support is back, for Create Reforged. It turns on by itself when Create is installed, and each part has a switch in the new `create` section of the server config.
 
-- Create Mechanical Crafter grids work again: a Reliquary on any one crafter lays the contract's pattern out over the grid. JEI's + at the radio does the same for one craft.
+- Create Mechanical Crafter grids work again: a Reliquary on any one crafter lays the contract's pattern out over the grid. JEI's + at the radio does the same for one craft, for patterns of any size.
 - New: put a Reliquary on a Create mixer or press and it works the basin beneath.
 - Fixed: Create's machines and packagers joined the pool when they touched the tar, so the radio could put your wheat away in a millstone. They count as machines now and need a Reliquary.
 
