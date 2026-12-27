@@ -402,7 +402,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 ### Config
 **Client** (`config/tarbound-client.toml`): radio and Reliquary sounds, all particles, craftables-first and search sync.
 
-**Server** (`serverconfig/tarbound-server.toml`, per world):
+**Server** (`config/tarbound-server.toml`, for all worlds; a copy in a world's `serverconfig` folder wins there):
 
 | Section | Settings (defaults) |
 |---|---|
@@ -421,7 +421,7 @@ Set `spiritCosts` to false to make all automation free.
 ---
 
 ## Reporting a bug: the trace log
-If loading machines, fluids or Transient Antennas misbehave, an op can run **`/tarbound trace`** (or set `debug.traceLoading = true` in the world's `serverconfig/tarbound-server.toml`). Tarbound then writes what it tries and why things are refused to **`logs/tarbound-debug.log`** in the game folder: every machine load (items, fluids, the machine's tanks and what they say they'll take), pool tank drains, the pool's tanks after each scan, jobs waiting for inputs or without a machine, and every Transient Antenna push and pull. Repeats are written once every 10 seconds. Reproduce the problem for a minute, run `/tarbound trace` again to stop, and upload the file.
+If loading machines, fluids or Transient Antennas misbehave, an op can run **`/tarbound trace`** (or set `debug.traceLoading = true` in `config/tarbound-server.toml`). Tarbound then writes what it tries and why things are refused to **`logs/tarbound-debug.log`** in the game folder: every machine load (items, fluids, the machine's tanks and what they say they'll take), pool tank drains, the pool's tanks after each scan, jobs waiting for inputs or without a machine, and every Transient Antenna push and pull. Repeats are written once every 10 seconds. Reproduce the problem for a minute, run `/tarbound trace` again to stop, and upload the file.
 
 ## For developers
 

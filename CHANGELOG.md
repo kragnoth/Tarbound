@@ -1,5 +1,9 @@
 # Changelog (26.1.2)
 
+## 1.1.1+mc26.1.2
+
+- The Config button in the mod list opens NeoForge's config screen. Server settings are changed there while you're in a world, and count for all your worlds.
+
 ## 1.1.0+mc26.1.2
 
 Create support is back, for Create Reforged. It turns on by itself when Create is installed, and each part has a switch in the new `create` section of the server config.
