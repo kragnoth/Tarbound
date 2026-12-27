@@ -17,6 +17,7 @@ import com.simibubi.create.content.logistics.stockTicker.StockTickerBlock;
 import com.simibubi.create.content.processing.basin.BasinBlock;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 import com.simibubi.create.content.trains.station.StationBlock;
 import com.tarbound.compat.create.CreateHooks;
 import com.tarbound.contract.ContractData;
@@ -81,6 +82,21 @@ public final class LinkedCreate implements CreateHooks {
             gap = gap == null ? p : gap;
         }
         return gap;
+    }
+
+    @Override
+    public boolean isBurner(BlockState state) {
+        return state.getBlock() instanceof BlazeBurnerBlock && state.getValue(BlazeBurnerBlock.HEAT_LEVEL) != BlazeBurnerBlock.HeatLevel.NONE;
+    }
+
+    @Override
+    public boolean wantsHeat(Level level, BlockPos pos) {
+        return BurnerFire.wanted(level, pos);
+    }
+
+    @Override
+    public void heat(Level level, BlockPos pos) {
+        BurnerFire.kindle(level, pos);
     }
 
     @Override

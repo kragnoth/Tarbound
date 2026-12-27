@@ -33,6 +33,14 @@ public interface CreateHooks {
     @Nullable
     BlockPos wheelGap(Level level, BlockPos pos);
 
+    boolean isBurner(BlockState state);
+
+    /** A Blaze Burner about to go out under a basin that needs its heat. */
+    boolean wantsHeat(Level level, BlockPos pos);
+
+    /** 200 ticks of heat for the burner at {@code pos}. */
+    void heat(Level level, BlockPos pos);
+
     /** Registers what a Display Link can read from a radio. */
     void registerDisplays(IEventBus modBus);
 

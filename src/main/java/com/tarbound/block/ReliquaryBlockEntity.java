@@ -484,15 +484,16 @@ public class ReliquaryBlockEntity extends net.minecraft.world.level.block.entity
                 if (!SpiritFire.wantsFire(level, machine)) {
                     continue;
                 }
-                boolean paid;
-                if (com.tarbound.spirit.Spirit.costs()) {
-                    var radio = reliquary.radio();
-                    paid = radio != null && radio.pay(com.tarbound.config.TarboundConfig.SERVER.spiritFireCost.get());
-                } else {
-                    paid = true;
-                }
-                if (paid) {
+                if (reliquary.payFire(com.tarbound.config.TarboundConfig.SERVER.spiritFireCost.get())) {
                     SpiritFire.kindle(level, machine);
+                }
+            }
+        }
+        if ((level.getGameTime() + pos.asLong()) % TEND_INTERVAL == 0) {
+            for (BlockPos machine : machines) {
+                if (com.tarbound.compat.create.CreateCompat.wantsHeat(level, machine)
+                        && reliquary.payFire(com.tarbound.config.TarboundConfig.SERVER.createBurnerCost.get())) {
+                    com.tarbound.compat.create.CreateCompat.heat(level, machine);
                 }
             }
         }
@@ -513,6 +514,15 @@ public class ReliquaryBlockEntity extends net.minecraft.world.level.block.entity
                 powerMachine(reliquary, cache.getCapability());
             }
         }
+    }
+
+    /** The tuned radio pays for a fire; free when Spirit costs are off. */
+    private boolean payFire(int cost) {
+        if (!com.tarbound.spirit.Spirit.costs()) {
+            return true;
+        }
+        var radio = radio();
+        return radio != null && radio.pay(cost);
     }
 
     /** Feeds FE to one machine: the radio's battery first, then Spirit bought a little at a time. */

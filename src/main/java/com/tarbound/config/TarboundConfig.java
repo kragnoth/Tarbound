@@ -153,6 +153,8 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue createMachines;
         public final ModConfigSpec.BooleanValue createDisplays;
         public final ModConfigSpec.BooleanValue createWheels;
+        public final ModConfigSpec.BooleanValue createBurners;
+        public final ModConfigSpec.IntValue createBurnerCost;
 
         Server(ModConfigSpec.Builder b) {
             b.push("network");
@@ -325,6 +327,11 @@ public final class TarboundConfig {
                     .define("displayBoards", true);
             createWheels = b.comment("A Reliquary on a crushing wheel feeds the gap it grinds in.")
                     .define("crushingWheels", true);
+            createBurners = b.comment("A Reliquary on a Blaze Burner heats it with Spirit while the basin on top holds a heated recipe and its mixer or",
+                            "press turns. Never superheats: that still takes blaze cakes.")
+                    .define("blazeBurners", true);
+            createBurnerCost = b.comment("Spirit per 200 ticks of that heat. The default is what Spirit Fire costs in a furnace (spirit.spiritFireCost).")
+                    .defineInRange("blazeBurnerCost", 4, 0, 10_000);
             b.pop();
         }
     }

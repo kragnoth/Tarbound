@@ -20,6 +20,7 @@ import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
 import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
@@ -460,6 +461,64 @@ final class CreatePlaytests {
             int without = TarNetwork.scan(h.getLevel(), font.getBlockPos()).bound().size();
             TarboundConfig.SERVER.createMachines.set(true);
             h.assertTrue(without > 1, "switched off, they should be read like any block");
+            h.succeed();
+        });
+    }
+
+    /** Spirit heats a Blaze Burner for plant wax: no fire while the basin is empty, then paid for, and never with the switch off. */
+    @Playtest(1200)
+    public static void createSpiritHeatsBurner(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.WHEAT_SEEDS, 8), new ItemStack(Items.CANDLE, 1));
+        BlockPos basin = new BlockPos(9, 4, 6), burner = basin.below();
+        h.setBlock(burner, block("blaze_burner").defaultBlockState().setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING));
+        mixer(h, basin, 128);
+        reliquaryOn(h, RADIO, burner, Direction.SOUTH);
+        install(h, reliquaryOn(h, RADIO, basin, Direction.SOUTH), contractItem(contract(of(ModItems.PLANT_WAX.get()), of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS),
+                of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS))));
+        BlazeBurnerBlockEntity fire = h.getBlockEntity(burner, BlazeBurnerBlockEntity.class);
+        h.runAfterDelay(18, () -> h.assertTrue(fire.getRemainingBurnTime() == 0, "it burns for an empty basin"));
+        request(h, font, basin, 2);
+        boolean[] lit = {false};
+        h.onEachTick(() -> {
+            lit[0] |= fire.getRemainingBurnTime() > 0;
+            h.assertTrue(fire.getActiveFuel() != BlazeBurnerBlockEntity.FuelType.SPECIAL, "Spirit superheated the burner");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(pool(font, ModItems.PLANT_WAX.get()) == 2 && pool(font, Items.WHEAT_SEEDS) == 0, "wax: " + pool(font, ModItems.PLANT_WAX.get())
+                    + ", burning " + fire.getRemainingBurnTime() + ";" + refusal(font));
+            h.assertTrue(lit[0], "the wax was made without the burner ever burning");
+        });
+    }
+
+    /** What the heat costs and when it's wanted, asked directly: the switch, an empty basin, and the bill for 200 ticks. */
+    @Playtest(200)
+    public static void createBurnerHeatIsPaidFor(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.CANDLE, 1));
+        BlockPos basin = new BlockPos(9, 4, 6), burner = basin.below(), at = h.absolutePos(burner);
+        h.setBlock(burner, block("blaze_burner").defaultBlockState().setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING));
+        mixer(h, basin, 32);
+        BlazeBurnerBlockEntity fire = h.getBlockEntity(burner, BlazeBurnerBlockEntity.class);
+        int cost = TarboundConfig.SERVER.createBurnerCost.get();
+        int[] before = {0};
+        h.runAfterDelay(20, () -> {
+            h.assertTrue(!CreateCompat.wantsHeat(h.getLevel(), at), "an empty basin wants heat");
+            Slots.insert(h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(basin), Direction.UP), 0, new ItemStack(Items.WHEAT_SEEDS, 4), false);
+            h.assertTrue(CreateCompat.wantsHeat(h.getLevel(), at), "a basin with seeds wants no heat");
+            boolean off;
+            TarboundConfig.SERVER.createBurners.set(false);
+            try {
+                off = CreateCompat.wantsHeat(h.getLevel(), at);
+            } finally {
+                TarboundConfig.SERVER.createBurners.set(true);
+            }
+            h.assertTrue(!off, "switched off, it still wants heat");
+            before[0] = font.spirit();
+            h.assertTrue(before[0] >= cost, "no Spirit to test with: " + before[0]);
+            reliquaryOn(h, RADIO, burner, Direction.SOUTH);
+        });
+        h.runAfterDelay(27, () -> {
+            h.assertTrue(fire.getRemainingBurnTime() > 150 && fire.getRemainingBurnTime() <= 200, "burn time: " + fire.getRemainingBurnTime());
+            h.assertTrue(before[0] - font.spirit() == cost, "Spirit spent: " + (before[0] - font.spirit()) + ", expected " + cost);
             h.succeed();
         });
     }

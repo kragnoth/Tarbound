@@ -106,6 +106,27 @@ public final class CreateCompat {
         return basin != null ? basin : wheelGap(level, pos);
     }
 
+    // ------------------------------------------------------------------------------------------ blaze burners
+
+    /** A Blaze Burner with a blaze in it, which a Reliquary's spirit can heat ({@code create.blazeBurners}). */
+    public static boolean isBurner(BlockState state) {
+        return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createBurners.get()
+                && ask(h -> h.isBurner(state), false);
+    }
+
+    /** A burner about to go out under a basin that needs its heat. */
+    public static boolean wantsHeat(Level level, BlockPos pos) {
+        return isBurner(level.getBlockState(pos)) && ask(h -> h.wantsHeat(level, pos), false);
+    }
+
+    /** 200 ticks of heat, already paid for. */
+    public static void heat(Level level, BlockPos pos) {
+        ask(h -> {
+            h.heat(level, pos);
+            return null;
+        }, null);
+    }
+
     // ------------------------------------------------------------------------------------------ display links
 
     /** Always registered with Create in the game, so saved Display Links keep their source when the switch is off. */
