@@ -13,10 +13,11 @@ A native 26.1.2 port of 0.67.0: the NeoForge transfer API instead of item / flui
 game there on 2026-12-20, everything below the "Create" notes), split back out as its own mod. What changed from 1.21.1:
 
 - **Worlds from 1.21.1 don't carry over** (block entities save in a new format).
-- **Not in this version:** EMI (JEI only for now; REI still isn't supported), the Create Mechanical Crafter grid, the
-  Mekanism inventory hook (Mekanism machines go through their normal item and fluid access).
-- **Create:** there is no official Create for 26.1.2 yet. The Create recipes (plant wax, Weakened Souls) only load when a
-  mod with the id `create` is present, and the Create blocks in the tags are optional. Ponder is its own optional
+- **Not in this version:** EMI (JEI only for now; REI still isn't supported), the Mekanism inventory hook (Mekanism
+  machines go through their normal item and fluid access).
+- **Create:** there is no official Create for 26.1.2 yet; Tarbound's support is built for Create Reforged. It comes on by
+  itself when Create is installed and isn't there at all when it's not (`compat/create/CreateCompat` is the only way in).
+  With another Create it may switch itself off with a line in the log; Create's machines then work like any mod's. Ponder is its own optional
   library on 26.1.2 (`ponder` + `catnip`), so the scenes work without Create. Tarbound works around four bugs in
   Ponder / Catnip 1.0.52+mc26.1.2 (`compat/ponder/PonderCompat`, `CatnipArgumentTypes`), and leaves each one alone
   if another mod already fixed it.
@@ -217,12 +218,16 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 - **The spirits' hoard:** spirits are greedy with their work. Toss a Reliquary a gold nugget and they hoard everything that lands within 4 blocks (server config `antiMagnetRadius`, up to 16): item magnets can't pull it away (hoppers and other machines still can). Right-click with a nugget again to make them let go (that one's free). Works with any magnet that respects the usual "don't pull this" flags.
 - **Contract slots:** a new Reliquary has 1 contract slot open. Right-click it with any candle to open another, up to 18 (the candle is used up). Reliquaries placed before 0.26 start with 9 open. Each open slot shows as a lit candle floating in a ring around it, and a broken Reliquary keeps its count. Shift-right-click with an empty hand to take the last candle back; the contract in that slot pops out with it.
 - **Names:** name a Reliquary in an anvil or in the box at the top of its screen. The radio shows that name instead of "Furnace".
-- Machines touching the tar without a Reliquary show up as a `!` count in the machine window.
+- Machines touching the tar without a Reliquary show up as a `!` count in the machine window. That includes Create's basins, millstones, saws, deployers and the like, and its packagers, ports, stock tickers and stations.
 - **See what's bound:** crouch and look at a radio and everything it has bound is outlined through walls: storage in gold, machines in cyan, tanks in blue, and machines touching the tar without a Reliquary in red. Crouch and look at a Reliquary to outline the machines it works.
 - **Comparators:** a comparator against a Reliquary reads the machine it faces, as if it were against the machine.
 - **Pipes and hoppers** on a Reliquary reach the machine it faces exactly as they would on the face the Reliquary covers, nothing more.
 
 **Create crushing wheels:** put the Reliquary on a chute above the wheels, and route what comes out the bottom into storage. The millstone works with a Reliquary directly on top.
+
+**Create mixers and presses:** put the Reliquary on the Mechanical Mixer or Press and it works the basin beneath: ingredients and fluids go into the basin, and what the contract makes comes back out of it. A Reliquary on the basin itself still works (and goes first if both have one). A press over a depot uses the depot.
+
+**Create Mechanical Crafters:** build the grid the normal Create way (crafters facing the same way, pointing into each other, turning), put a tuned Reliquary on any one crafter, and give it a contract written from the mechanical crafting recipe in JEI. Tarbound finds a spot on the grid where the recipe's pattern fits, puts one item in each crafter it needs (gaps in the pattern can sit over empty crafters; it starts the grid itself), and Create crafts it. Mirrored spots are only used when the recipe allows them. The result comes out of the last crafter the usual Create way, so put a chest the radio sees (over the tar, or on an antenna) or a belt in front of it. A job that can't load says why when you hover it: the grid isn't turning, is still busy, has no spot big enough for the pattern, or the crafters aren't one connected grid. Big patterns fit in one contract: when a recipe has more than 9 cells (a crushing wheel has 21), the lectern folds them into one input per ingredient with a count (16 andesite, 4 planks, 1 stone) and the Reliquary lays them back out cell by cell. A pattern with more than 9 *different* ingredients can't be written; JEI says so. JEI's + at the radio loads one craft into a bound grid the same way.
 
 **Tech mods:** the Reliquary works a machine the way its own screen does, whatever the machine's side settings say. Finished outputs (and fluid outputs a contract makes) drain back to storage.
 - **Mekanism:** works through its normal item and fluid access, so its side settings count. Chemical tanks (gases, slurries) aren't moved.
@@ -342,7 +347,7 @@ Shift-right-click your radio with the board to tune it, then right-click anywher
 
 - **Crafting Tweaks:** rotate and balance buttons next to the radio's crafting grid (and its hotkeys). Its clear button is turned off; the radio's own × clears the grid into storage. Set up by `craftingtweaks/grids/tarbound.json`, no code.
 - **JEI:** fill the crafting grid or a machine from a recipe, write contracts, R/U lookups on pool items, and search sync.
-- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, and item vault support.
+- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, item vault support, Mechanical Crafter grids, and mixers and presses that work the basin beneath them. Each part has its own switch in the config.
 - **Ponder:** hold W over the radio for the full tutorial, or over any other Tarbound item for its part. All scenes are also under "Tarbound" in the Ponder index.
 - **Jade:** shows what a radio has bound, its Spirit and jobs, what a Reliquary is tuned to, and whether an antenna is in range.
 
@@ -395,6 +400,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 | spirit | `spiritCosts` true, `spiritCapacity` 4000, `jobOpCost` 1, `stationCraftCost` 1, `standingOpCost` 1, `spiritFireCost` 4, `boardCostPerSecond` 1, `machinePower` true, `fePerSpirit` 20000 |
 | energy | `batteryCapacity` 1000 |
 | transient_antenna | `transientInterval` 10 ticks, `transientItemsPerOp` 64, `transientFluidPerOp` 1000, `transientFePerOp` 10000 |
+| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true |
 
 Set `spiritCosts` to false to make all automation free.
 
@@ -408,6 +414,7 @@ If loading machines, fluids or Transient Antennas misbehave, an op can run **`/t
 - **Build:** `./gradlew build`. The jar lands in `build/libs/`.
 - **Playtests:** `./gradlew runGameTestServer` boots a headless server and plays through the mod: 31 game tests in `src/gametest` build little bases (tar, chests, the radio, tuned Reliquaries on vanilla furnaces and crafting tables, Shades, antennas, seeps) and check that jobs, orders and standing contracts finish by themselves without losing or duplicating items, plus Spirit running out, storage filling up, a Reliquary broken mid-job, the hoard, tar swallowing, saving and loading, and that every survival item has a recipe path from vanilla. Results are in the console (`All N required tests passed`); `[playtest]` lines narrate. The tests and their template (`dev/make_gametest_template.py`) are their own source set, so they never go into the jar. To test without the optional mods, add `-Pdev_jade=false -Pdev_recipe_viewer=none -Pdev_ponder=false`; to test with others, put their jars in `run/mods`.
 - `dev_recipe_viewer` in `gradle.properties` picks what `runClient` loads: `jei` or `none`. `dev_jade` adds Jade.
+- **Create:** `compat/create/linked` compiles against a Create jar at `create_jar` in `gradle.properties` (a jar, or a folder whose newest Create jar is used), or `-Pcreate_jar=<path>`. Without one the mod still builds, minus that support, with a warning. **Playtests with Create:** `./gradlew runGameTestServer -Pdev_create=true` adds the tests in `CreatePlaytests`; their dev-only recipes stay out of the jar.
 - `dev_ponder` adds Ponder, so the scenes can be seen in `runClient`.
 - **Ponder tools** (in `dev/`):
   - `make_ponder_nbt.py` builds every scene's schematic. Each scene's comment in `TarboundScenes.java` lists the block positions it expects.

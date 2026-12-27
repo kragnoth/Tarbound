@@ -72,7 +72,7 @@ Core loop:
 - **Never rename save-facing IDs.** See `dev/SAVE_FORMAT.md`. New contract fields must be optional with defaults.
 - Validate all JSON after editing resources (python `json.load` over `src/main/resources/**/*.json`).
 - Code that's no longer used is deleted (since 0.59; git history keeps it). The old commented-out rule is retired.
-- Optional mods are **soft**: reflection or class-name checks, data gated by `mod_loaded` or `item_exists`
+- Optional mods are **soft**: reflection or class-name checks (Create: a separate package compiled against its jar), data gated by `mod_loaded` or `item_exists`
   conditions, `"required": false` tag entries. Tarbound must build and run without any of them.
 - Kragnoth's style: direct, technical, high signal. He likes the reasoning behind a recommendation and Occam's-razor /
   KISS checks ("is there a crystal clear path we skipped?"). Ask before big design calls; once he says "go with
@@ -127,6 +127,10 @@ and 6-field groups) live in `compile-kit/stubs`; extend them when a new API is m
   `gui.tarbound.lectern.too_many_inputs`) if still more than 9. Before, mechanical crafting patterns over 9 cells were
   cut off at 9. Also groundwork for the Steward: `contract/OrderVessel` (orders can be held by a Shade or an entity,
   `CraftOrder.vesselEntity`), `ScryingFontBlockEntity.planSources`, `entity/StockTarget` (unused yet).
+- **26.1.2, next**: Create support goes through `compat/create/CreateCompat` (the only `isLoaded("create")`, reads the `create`
+  config section); everything naming a Create class is in `compat/create/linked`, loaded by name, compiled against `create_jar`.
+  A `LinkageError` switches it off instead of crashing. `CrafterGrid` is native now and fills in one transaction. New:
+  mixers and presses bind the basin beneath (`BoundInventory.tanksAt`), Create's machines are never storage.
 - **0.66.0-alpha**: Create Mechanical Crafter grids (`compat/create/CrafterGrid`, all reflection): walks the crafter chain,
   lays the grid out in Create's frame (x = opposite of a left-pointing crafter's target, y up), fits the recipe pattern
   (mirrored only if `acceptsMirrored`), fills, then `checkCompletedRecipe(true)`. Drain skips crafters. Playtests use
