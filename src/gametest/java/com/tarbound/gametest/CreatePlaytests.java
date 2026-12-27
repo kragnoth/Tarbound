@@ -157,10 +157,10 @@ final class CreatePlaytests {
         return new ItemStack(item);
     }
 
-    private static void request(GameTestHelper h, ScryingFontBlockEntity font, BlockPos machine, int amount) {
+    private static void request(GameTestHelper h, ScryingFontBlockEntity font, BlockPos machine, int crafts) {
         ServerPlayer sp = requester(h);
         h.runAfterDelay(20, () -> {
-            menu(h, sp, RADIO).requestJob(sp, h.absolutePos(machine), 0, amount);
+            menu(h, sp, RADIO).requestJob(sp, h.absolutePos(machine), 0, crafts);
             h.assertTrue(!font.jobs().isEmpty(), "the job was refused");
         });
     }
@@ -238,7 +238,7 @@ final class CreatePlaytests {
         BlockPos crafter = new BlockPos(8, 5, 10);
         install(h, reliquaryOn(h, RADIO, crafter, Direction.NORTH),
                 contractItem(contract(new ItemStack(wheel, 2), new ItemStack(alloy, 16), new ItemStack(Items.OAK_PLANKS, 4), of(Items.STONE))));
-        request(h, font, crafter, 2);
+        request(h, font, crafter, 1);
         nothingThrownOut(h);
         h.succeedWhen(() -> h.assertTrue(pool(font, wheel) == 2 && pool(font, alloy) == 0, "wheels: " + pool(font, wheel) + ";" + refusal(font)));
     }
@@ -385,9 +385,10 @@ final class CreatePlaytests {
     public static void createPlantWax(GameTestHelper h) {
         ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.WHEAT_SEEDS, 8), new ItemStack(Items.CANDLE, 1));
         BlockPos basin = new BlockPos(9, 4, 6), burner = basin.below();
-        h.setBlock(burner, block("blaze_burner"));
+        h.setBlock(burner, block("blaze_burner").defaultBlockState().setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING));
         BlockPos at = h.absolutePos(burner);
-        BlazeBurnerBlock.tryInsert(h.getLevel().getBlockState(at), h.getLevel(), at, new ItemStack(Items.COAL), true, false, false, new ItemStack[1]);
+        h.assertTrue(BlazeBurnerBlock.tryInsert(h.getLevel().getBlockState(at), h.getLevel(), at, new ItemStack(Items.COAL), true, false, false, new ItemStack[1]),
+                "the blaze burner didn't take the coal");
         mixer(h, basin, 128);
         install(h, reliquaryOn(h, RADIO, basin, Direction.SOUTH), contractItem(contract(of(ModItems.PLANT_WAX.get()), of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS),
                 of(Items.WHEAT_SEEDS), of(Items.WHEAT_SEEDS))));
@@ -484,7 +485,7 @@ final class CreatePlaytests {
         h.setBlock(mill, block("millstone"));
         install(h, reliquaryOn(h, RADIO, mill, Direction.UP), contractItem(ContractData.of(List.of(List.of(of(burner))),
                 List.of(new ItemStack(ModItems.WEAKENED_SOUL.get(), 3), of(empty)))));
-        request(h, font, mill, 3);
+        request(h, font, mill, 1);
         h.succeedWhen(() -> {
             long souls = pool(font, ModItems.WEAKENED_SOUL.get());
             h.assertTrue(souls >= 3 && souls <= 7 && pool(font, empty) == 1 && pool(font, burner) == 0,
