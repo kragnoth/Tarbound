@@ -105,6 +105,11 @@ public final class LinkedCreate implements CreateHooks {
     }
 
     @Override
+    public void registerPackages(IEventBus modBus) {
+        RadioPackages.register(modBus);
+    }
+
+    @Override
     public boolean isMachine(BlockState state) {
         Block b = state.getBlock();
         return b instanceof BasinBlock || b instanceof MillstoneBlock || b instanceof SawBlock || b instanceof DeployerBlock

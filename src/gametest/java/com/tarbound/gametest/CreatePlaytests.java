@@ -19,6 +19,7 @@ import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
@@ -549,6 +550,44 @@ final class CreatePlaytests {
                 TarboundConfig.SERVER.createDisplays.set(true);
             }
             h.assertTrue(off.lines().findFirst().orElse("").isBlank(), "switched off, it shows " + off);
+            h.succeed();
+        });
+    }
+
+    /** A packager on the radio: a package goes into storage whole, a package that doesn't fit stays packed, and nothing with the switch off. */
+    @Playtest(200)
+    public static void createPackagesUnpackIntoStorage(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5);
+        BlockPos packager = RADIO.above();
+        h.setBlock(packager, block("packager").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
+        ItemStack box = PackageItem.containing(List.of(new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.IRON_INGOT, 6), new ItemStack(Items.WHEAT, 5)));
+        ItemStack twoKinds = PackageItem.containing(List.of(new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.EMERALD, 4)));
+        h.runAfterDelay(5, () -> {
+            var slot = h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(packager), Direction.UP);
+            TarboundConfig.SERVER.createPackages.set(false);
+            boolean off;
+            try {
+                off = Slots.insert(slot, 0, box, false).isEmpty();
+            } finally {
+                TarboundConfig.SERVER.createPackages.set(true);
+            }
+            h.assertTrue(!off && pool(font, Items.IRON_INGOT) == 0, "switched off, it opened the package");
+            h.assertTrue(Slots.insert(slot, 0, box, false).isEmpty(), "the package was refused");
+            h.assertTrue(pool(font, Items.IRON_INGOT) == 70 && pool(font, Items.WHEAT) == 5,
+                    "iron " + pool(font, Items.IRON_INGOT) + ", wheat " + pool(font, Items.WHEAT));
+            for (int i = 0; i < container(h, STORE).getContainerSize() - 1; i++) {
+                container(h, STORE).setItem(i, new ItemStack(Items.DIRT, 64));
+            }
+            container(h, STORE).setItem(container(h, STORE).getContainerSize() - 1, ItemStack.EMPTY);
+        });
+        nothingThrownOut(h);
+        h.runAfterDelay(60, () -> {
+            var slot = h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(packager), Direction.UP);
+            h.assertTrue(!Slots.insert(slot, 0, twoKinds, false).isEmpty(), "it took a package with one slot free for two kinds");
+            h.assertTrue(pool(font, Items.DIAMOND) == 0 && pool(font, Items.EMERALD) == 0, "part of the package was unpacked");
+            container(h, STORE).setItem(0, ItemStack.EMPTY);
+            h.assertTrue(Slots.insert(slot, 0, twoKinds, false).isEmpty(), "with room for it, the package was refused");
+            h.assertTrue(pool(font, Items.DIAMOND) == 3 && pool(font, Items.EMERALD) == 4, "the package didn't arrive");
             h.succeed();
         });
     }

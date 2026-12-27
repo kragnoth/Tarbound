@@ -142,6 +142,20 @@ public final class CreateCompat {
         return TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createDisplays.get();
     }
 
+    // ------------------------------------------------------------------------------------------ packages
+
+    public static void registerPackages(IEventBus modBus) {
+        ask(h -> {
+            h.registerPackages(modBus);
+            return null;
+        }, null);
+    }
+
+    /** Whether a packager on a radio opens packages into storage ({@code create.packages}). */
+    public static boolean packagesOn() {
+        return TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createPackages.get();
+    }
+
     // ------------------------------------------------------------------------------------------ storage
 
     /**

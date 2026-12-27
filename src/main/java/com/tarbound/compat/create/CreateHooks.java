@@ -44,6 +44,9 @@ public interface CreateHooks {
     /** Registers what a Display Link can read from a radio. */
     void registerDisplays(IEventBus modBus);
 
+    /** Registers what a packager on a radio does with a package. */
+    void registerPackages(IEventBus modBus);
+
     /** A block that works on what's in it, or sends it off: not a place to keep things. */
     boolean isMachine(BlockState state);
 
