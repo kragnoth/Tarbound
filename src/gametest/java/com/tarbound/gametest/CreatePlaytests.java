@@ -641,7 +641,8 @@ final class CreatePlaytests {
     }
 
     private static void deployerStation(GameTestHelper h) {
-        station(h, DEPLOYER, block("deployer").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN));
+        station(h, DEPLOYER, block("deployer").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN)
+                .setValue(com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock.AXIS_ALONG_FIRST_COORDINATE, false));
     }
 
     private static void pressStation(GameTestHelper h) {
@@ -745,6 +746,8 @@ final class CreatePlaytests {
         h.runAfterDelay(80, () -> {
             h.assertTrue(pool(font, Items.PAPER) == 1 && pool(font, Items.STICK) == 2 && pool(font, Items.FEATHER) == 2, "something was taken");
             h.assertTrue(font.jobs().get(0).status() == ContractJob.Status.MACHINE_BUSY && font.jobs().get(0).refusal() != null, "job:" + refusal(font));
+            h.assertTrue(font.jobs().get(0).refusal().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents reason
+                    && reason.getKey().equals("gui.tarbound.assembly.no_station"), "wrong reason:" + refusal(font));
             TarboundConfig.SERVER.createAssembly.set(false);
             boolean off;
             try {
