@@ -47,6 +47,7 @@ public final class Tarbound {
         com.tarbound.registry.ModStructures.TYPES.register(modBus);
 
         modBus.addListener(TarboundPayloads::register);
+        com.tarbound.compat.create.CreateCompat.registerDisplays(modBus);
         if (net.neoforged.fml.ModList.get().isLoaded("catnip")) { // CatnipArgumentTypes only loads with Catnip present
             modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.tarbound.compat.ponder.CatnipArgumentTypes::register);
         }

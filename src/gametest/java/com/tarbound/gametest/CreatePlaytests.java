@@ -15,12 +15,14 @@ import static com.tarbound.gametest.TarboundPlaytests.requester;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
+import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
 import com.tarbound.block.ScryingFontBlockEntity;
 import com.tarbound.compat.create.CreateCompat;
 import com.tarbound.config.TarboundConfig;
@@ -60,6 +62,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -445,6 +448,47 @@ final class CreatePlaytests {
             h.assertTrue(without > 1, "switched off, they should be read like any block");
             h.succeed();
         });
+    }
+
+    /** A Display Link on the radio writes storage, jobs and Spirit onto a sign, and nothing with the switch off. */
+    @Playtest(200)
+    public static void createDisplayLinkReadsRadio(GameTestHelper h) {
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(Items.COBBLESTONE, 48), new ItemStack(Items.CANDLE, 1));
+        BlockPos link = RADIO.above(), sign = new BlockPos(6, 3, 6);
+        h.setBlock(sign, Blocks.OAK_SIGN);
+        h.setBlock(link, block("display_link").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
+        DisplayLinkBlockEntity be = h.getBlockEntity(link, DisplayLinkBlockEntity.class);
+        be.target(h.absolutePos(sign));
+        h.runAfterDelay(10, () -> {
+            List<DisplaySource> sources = DisplaySource.getAll(h.getLevel(), h.absolutePos(RADIO));
+            h.assertTrue(sources.size() == 3, "sources on a radio: " + sources.size());
+            font.addJob(contract(of(Items.STONE), of(Items.COBBLESTONE)), 7);
+            String storage = shown(h, be, sign, sources, "radio_storage"), jobs = shown(h, be, sign, sources, "radio_jobs"),
+                    spirit = shown(h, be, sign, sources, "radio_spirit");
+            h.assertTrue(storage.contains("48") && storage.contains("Cobblestone"), "storage: " + storage);
+            h.assertTrue(jobs.contains("0/7") && jobs.contains("Stone"), "jobs: " + jobs);
+            h.assertTrue(spirit.contains(font.spirit() + "/"), "spirit: " + spirit);
+            String off;
+            TarboundConfig.SERVER.createDisplays.set(false);
+            try {
+                off = shown(h, be, sign, sources, "radio_spirit");
+            } finally {
+                TarboundConfig.SERVER.createDisplays.set(true);
+            }
+            h.assertTrue(off.lines().findFirst().orElse("").isBlank(), "switched off, it shows " + off);
+            h.succeed();
+        });
+    }
+
+    private static String shown(GameTestHelper h, DisplayLinkBlockEntity link, BlockPos sign, List<DisplaySource> sources, String id) {
+        link.activeSource = sources.stream().filter(s -> s.getName().getString().equals(
+                net.minecraft.network.chat.Component.translatable("tarbound.display_source." + id).getString())).findFirst().orElseThrow();
+        link.updateGatheredData();
+        StringBuilder text = new StringBuilder();
+        for (var line : h.getBlockEntity(sign, net.minecraft.world.level.block.entity.SignBlockEntity.class).getFrontText().getMessages(false)) {
+            text.append(line.getString()).append('\n');
+        }
+        return text.toString();
     }
 
     /** The config switches: off, a mixer isn't a machine and a crafter is an ordinary block with a slot. */

@@ -227,6 +227,8 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 
 **Create mixers and presses:** put the Reliquary on the Mechanical Mixer or Press and it works the basin beneath: ingredients and fluids go into the basin, and what the contract makes comes back out of it. A Reliquary on the basin itself still works (and goes first if both have one). A press over a depot uses the depot.
 
+**Create display boards:** put a Display Link on the radio and pick what it shows on a board or sign: the biggest stacks in storage, the running jobs, or how much Spirit is left.
+
 **Create Mechanical Crafters:** build the grid the normal Create way (crafters facing the same way, pointing into each other, turning), put a tuned Reliquary on any one crafter, and give it a contract written from the mechanical crafting recipe in JEI. Tarbound finds a spot on the grid where the recipe's pattern fits, puts one item in each crafter it needs (gaps in the pattern can sit over empty crafters; it starts the grid itself), and Create crafts it. Mirrored spots are only used when the recipe allows them. The result comes out of the last crafter the usual Create way, so put a chest the radio sees (over the tar, or on an antenna) or a belt in front of it. A job that can't load says why when you hover it: the grid isn't turning, is still busy, has no spot big enough for the pattern, or the crafters aren't one connected grid. Big patterns fit in one contract: when a recipe has more than 9 cells (a crushing wheel has 21), the lectern folds them into one input per ingredient with a count (16 andesite, 4 planks, 1 stone) and the Reliquary lays them back out cell by cell. A pattern with more than 9 *different* ingredients can't be written; JEI says so. JEI's + at the radio loads one craft into a bound grid the same way.
 
 **Tech mods:** the Reliquary works a machine the way its own screen does, whatever the machine's side settings say. Finished outputs (and fluid outputs a contract makes) drain back to storage.
@@ -400,7 +402,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 | spirit | `spiritCosts` true, `spiritCapacity` 4000, `jobOpCost` 1, `stationCraftCost` 1, `standingOpCost` 1, `spiritFireCost` 4, `boardCostPerSecond` 1, `machinePower` true, `fePerSpirit` 20000 |
 | energy | `batteryCapacity` 1000 |
 | transient_antenna | `transientInterval` 10 ticks, `transientItemsPerOp` 64, `transientFluidPerOp` 1000, `transientFePerOp` 10000 |
-| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true |
+| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` true, `displayBoards` true |
 
 Set `spiritCosts` to false to make all automation free.
 

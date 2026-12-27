@@ -5,6 +5,7 @@ import com.tarbound.network.MachineLoader;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.neoforged.bus.api.IEventBus;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -27,6 +28,9 @@ public interface CreateHooks {
     /** The basin the mixer or press at {@code pos} works in, or null. */
     @Nullable
     BlockPos basinUnder(Level level, BlockPos pos);
+
+    /** Registers what a Display Link can read from a radio. */
+    void registerDisplays(IEventBus modBus);
 
     /** A block that works on what's in it, or sends it off: not a place to keep things. */
     boolean isMachine(BlockState state);

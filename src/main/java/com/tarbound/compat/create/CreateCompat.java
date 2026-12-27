@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -87,6 +88,21 @@ public final class CreateCompat {
     public static BlockPos basinUnder(Level level, BlockPos pos) {
         return hooks != null && TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createBasins.get()
                 ? ask(h -> h.basinUnder(level, pos), null) : null;
+    }
+
+    // ------------------------------------------------------------------------------------------ display links
+
+    /** Always registered with Create in the game, so saved Display Links keep their source when the switch is off. */
+    public static void registerDisplays(IEventBus modBus) {
+        ask(h -> {
+            h.registerDisplays(modBus);
+            return null;
+        }, null);
+    }
+
+    /** Whether radios answer Display Links ({@code create.displayBoards}). */
+    public static boolean displaysOn() {
+        return TarboundConfig.SERVER.createSupport.get() && TarboundConfig.SERVER.createDisplays.get();
     }
 
     // ------------------------------------------------------------------------------------------ storage

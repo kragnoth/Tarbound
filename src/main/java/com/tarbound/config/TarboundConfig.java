@@ -151,6 +151,7 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue createCrafters;
         public final ModConfigSpec.BooleanValue createBasins;
         public final ModConfigSpec.BooleanValue createMachines;
+        public final ModConfigSpec.BooleanValue createDisplays;
 
         Server(ModConfigSpec.Builder b) {
             b.push("network");
@@ -319,6 +320,8 @@ public final class TarboundConfig {
                             "packagers, ports, stock tickers and stations don't join the pool when they touch the tar, so nothing gets put away",
                             "into a millstone. Like any machine they need a Reliquary.")
                     .define("machinesArentStorage", true);
+            createDisplays = b.comment("A Display Link on a radio can show what's in storage, the running jobs, or the Spirit left.")
+                    .define("displayBoards", true);
             b.pop();
         }
     }

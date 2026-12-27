@@ -28,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -56,6 +57,11 @@ public final class LinkedCreate implements CreateHooks {
         BlockPos below = pos.below(2);
         return level.isLoaded(below) && level.getBlockEntity(pos) instanceof BasinOperatingBlockEntity
                 && level.getBlockEntity(below) instanceof BasinBlockEntity ? below : null;
+    }
+
+    @Override
+    public void registerDisplays(IEventBus modBus) {
+        RadioDisplays.register(modBus);
     }
 
     @Override
