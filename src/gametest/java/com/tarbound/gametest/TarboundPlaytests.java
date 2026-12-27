@@ -69,12 +69,20 @@ public final class TarboundPlaytests {
     /** A playtest and how many ticks it may take. */
     @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
     @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
-    private @interface Playtest {
+    @interface Playtest {
         int value();
     }
 
     private static List<java.lang.reflect.Method> playtests() {
-        return java.util.Arrays.stream(TarboundPlaytests.class.getDeclaredMethods()).filter(m -> m.isAnnotationPresent(Playtest.class))
+        List<java.lang.reflect.Method> all = new ArrayList<>(List.of(TarboundPlaytests.class.getDeclaredMethods()));
+        if (com.tarbound.compat.create.CreateCompat.loaded()) {
+            try {
+                all.addAll(List.of(Class.forName("com.tarbound.gametest.CreatePlaytests").getDeclaredMethods()));
+            } catch (ClassNotFoundException e) {
+                Tarbound.LOGGER.warn("Built without a Create jar: no Create playtests");
+            }
+        }
+        return all.stream().filter(m -> m.isAnnotationPresent(Playtest.class))
                 .sorted(java.util.Comparator.comparing(java.lang.reflect.Method::getName)).toList();
     }
 
@@ -108,28 +116,28 @@ public final class TarboundPlaytests {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends BlockEntity> T blockEntity(GameTestHelper h, BlockPos rel) {
+    static <T extends BlockEntity> T blockEntity(GameTestHelper h, BlockPos rel) {
         return (T) h.getLevel().getBlockEntity(h.absolutePos(rel));
     }
 
-    private static Container container(GameTestHelper h, BlockPos rel) {
+    static Container container(GameTestHelper h, BlockPos rel) {
         return (Container) h.getLevel().getBlockEntity(h.absolutePos(rel));
     }
 
     // ------------------------------------------------------------------------------------------ building helpers
 
-    private static void trench(GameTestHelper h, int x0, int x1) {
+    static void trench(GameTestHelper h, int x0, int x1) {
         for (int x = x0; x <= x1; x++) {
             h.setBlock(new BlockPos(x, 2, TRENCH_Z), ModBlocks.TAR.get());
         }
     }
 
-    private static ScryingFontBlockEntity radio(GameTestHelper h, BlockPos rel) {
+    static ScryingFontBlockEntity radio(GameTestHelper h, BlockPos rel) {
         h.setBlock(rel, ModBlocks.SCRYING_FONT.get());
         return blockEntity(h, rel);
     }
 
-    private static Container chest(GameTestHelper h, BlockPos rel, ItemStack... items) {
+    static Container chest(GameTestHelper h, BlockPos rel, ItemStack... items) {
         h.setBlock(rel, Blocks.CHEST);
         Container c = container(h, rel);
         for (int i = 0; i < items.length; i++) {
@@ -163,7 +171,7 @@ public final class TarboundPlaytests {
     }
 
     /** Places a tuned Reliquary against the {@code face} of the machine at {@code machineRel}. @return its position */
-    private static BlockPos reliquaryOn(GameTestHelper h, BlockPos radioRel, BlockPos machineRel, Direction face) {
+    static BlockPos reliquaryOn(GameTestHelper h, BlockPos radioRel, BlockPos machineRel, Direction face) {
         ItemStack r = tuned(h, ModItems.RELIQUARY.get(), 1, radioRel);
         useOn(h, player(h, false), r, machineRel, face);
         BlockPos at = machineRel.relative(face);
@@ -175,12 +183,12 @@ public final class TarboundPlaytests {
      * Whoever asks the radio for jobs: a NeoForge fake player (not in the player list, so mods that sync to every
      * player, like Create, leave it alone).
      */
-    private static ServerPlayer requester(GameTestHelper h) {
+    static ServerPlayer requester(GameTestHelper h) {
         return net.neoforged.neoforge.common.util.FakePlayerFactory.get(h.getLevel(),
                 new com.mojang.authlib.GameProfile(java.util.UUID.fromString("7a6b0c1e-0000-4000-8000-00007a2b0e1d"), "[TarboundPlaytest]"));
     }
 
-    private static ItemStack contractItem(ContractData data) {
+    static ItemStack contractItem(ContractData data) {
         ItemStack s = new ItemStack(ModItems.SPIRIT_CONTRACT.get());
         s.set(ModDataComponents.CONTRACT.get(), data);
         return s;
@@ -196,7 +204,7 @@ public final class TarboundPlaytests {
         return s;
     }
 
-    private static void install(GameTestHelper h, BlockPos reliquaryRel, ItemStack contract) {
+    static void install(GameTestHelper h, BlockPos reliquaryRel, ItemStack contract) {
         ReliquaryBlockEntity r = blockEntity(h, reliquaryRel);
         com.tarbound.util.Slots.set(r.contractInventory(), 0, contract);
     }
@@ -206,12 +214,12 @@ public final class TarboundPlaytests {
     }
 
     /** The radio's own menu, opened by a (fake) player, so jobs and orders go through the real request code. */
-    private static ScryingFontMenu menu(GameTestHelper h, ServerPlayer sp, BlockPos radioRel) {
+    static ScryingFontMenu menu(GameTestHelper h, ServerPlayer sp, BlockPos radioRel) {
         BlockPos abs = h.absolutePos(radioRel);
         return new ScryingFontMenu(0, sp.getInventory(), ContainerLevelAccess.create(h.getLevel(), abs), abs);
     }
 
-    private static long pool(ScryingFontBlockEntity font, Item item) {
+    static long pool(ScryingFontBlockEntity font, Item item) {
         return font.network().countContents().getOrDefault(ItemKey.of(new ItemStack(item)), 0L);
     }
 
@@ -231,11 +239,11 @@ public final class TarboundPlaytests {
         return n;
     }
 
-    private static void note(String test, String msg) {
+    static void note(String test, String msg) {
         Tarbound.LOGGER.info("[playtest] {}: {}", test, msg);
     }
 
-    private static String jobsLine(ScryingFontBlockEntity font) {
+    static String jobsLine(ScryingFontBlockEntity font) {
         StringBuilder b = new StringBuilder();
         for (ContractJob j : font.jobs()) {
             b.append(" #").append(j.id()).append(' ').append(j.contract().primaryOutput().getHoverName().getString()).append(' ')
