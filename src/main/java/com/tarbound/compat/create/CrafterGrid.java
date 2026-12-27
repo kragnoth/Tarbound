@@ -102,6 +102,32 @@ public final class CrafterGrid {
         return null;
     }
 
+    /** The mechanical crafting recipe whose filled cells, in order, are what a recipe viewer's "+" sent, or null. */
+    @Nullable
+    public static ShapedRecipe recipeFor(Level level, List<List<ItemStack>> inputs) {
+        RecipeType<?> type = BuiltInRegistries.RECIPE_TYPE.get(RECIPE_TYPE);
+        List<List<ItemStack>> cells = inputs.stream().filter(alts -> !alts.isEmpty()).toList();
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
+            if (h.value().getType() == type && h.value() instanceof ShapedRecipe shaped && cellsFit(shaped, cells)) {
+                return shaped;
+            }
+        }
+        return null;
+    }
+
+    private static boolean cellsFit(ShapedRecipe recipe, List<List<ItemStack>> cells) {
+        List<Ingredient> filled = recipe.getIngredients().stream().filter(i -> !i.isEmpty()).toList();
+        if (filled.size() != cells.size()) {
+            return false;
+        }
+        for (int i = 0; i < filled.size(); i++) {
+            if (cells.get(i).stream().noneMatch(filled.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Every ingredient of the recipe can be met by one of the contract's listed inputs. */
     private static boolean inputsFit(ShapedRecipe recipe, ContractData c) {
         for (Ingredient ing : recipe.getIngredients()) {
@@ -136,13 +162,22 @@ public final class CrafterGrid {
      */
     @Nullable
     public static Component load(Level level, BlockPos pos, ContractData contract, MachineLoader.Source source) {
-        Api a = api();
-        if (a == null) {
+        if (api() == null) {
             return Component.translatable("gui.tarbound.crafter.no_create");
         }
         ShapedRecipe recipe = recipeFor(level, contract);
         if (recipe == null) {
             return Component.translatable("gui.tarbound.crafter.no_recipe", contract.primaryOutput().getHoverName());
+        }
+        return load(level, pos, recipe, contract.inputs(), source);
+    }
+
+    /** The same for one craft of {@code recipe}, taking its items from {@code inputs}. */
+    @Nullable
+    public static Component load(Level level, BlockPos pos, ShapedRecipe recipe, List<List<ItemStack>> inputs, MachineLoader.Source source) {
+        Api a = api();
+        if (a == null) {
+            return Component.translatable("gui.tarbound.crafter.no_create");
         }
         BlockEntity root = level.getBlockEntity(pos);
         if (root == null || !a.crafterClass.isInstance(root)) {
@@ -187,7 +222,7 @@ public final class CrafterGrid {
         boolean mirrorOk = a.acceptsMirrored(recipe);
 
         // Choose what fills each pattern cell from what's on hand.
-        Map<ItemKey, Long> stock = new HashMap<>(source.snapshot(contract.inputs()));
+        Map<ItemKey, Long> stock = new HashMap<>(source.snapshot(inputs));
         ItemStack[] chosen = new ItemStack[w * h];
         for (int i = 0; i < ings.size() && i < chosen.length; i++) {
             Ingredient ing = ings.get(i);

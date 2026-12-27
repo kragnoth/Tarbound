@@ -1096,7 +1096,11 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             }
         };
         ScryingFontBlockEntity loadingFont = fontEntity();
-        Component error = MachineLoader.load(serverPlayer.level(), machine, inputs, fluids,
+        net.minecraft.world.item.crafting.ShapedRecipe pattern = com.tarbound.compat.create.CrafterGrid.isCrafter(machine.state())
+                ? com.tarbound.compat.create.CrafterGrid.recipeFor(serverPlayer.level(), inputs) : null;
+        Component error = pattern != null
+                ? com.tarbound.compat.create.CrafterGrid.load(serverPlayer.level(), pos, pattern, inputs, playerSource)
+                : MachineLoader.load(serverPlayer.level(), machine, inputs, fluids,
                 loadingFont != null ? loadingFont.recordLoads(machine.pos(), playerSource) : playerSource);
         if (error != null) {
             serverPlayer.displayClientMessage(error, true);
