@@ -21,8 +21,8 @@ public final class PonderCompat {
      * Ponder 1.0.52+mc26.1.2 registers its scene renderer (a picture-in-picture renderer) through Catnip in client
      * setup, but NeoForge gathers those renderers when the game renderer is built, before client setup runs. So the
      * Ponder screen opens with an empty scene. Register it here, on the mod bus at construction time, unless Catnip
-     * already has it (Ponder fixed) or another mod with the same workaround got there first (creating-minamalism,
-     * Slagworks): NeoForge crashes at startup when a renderer is registered twice. Listen with the lowest priority, so
+     * already has it (Ponder fixed) or another mod with the same workaround got there first (as Create
+     * does): NeoForge crashes at startup when a renderer is registered twice. Listen with the lowest priority, so
      * every other mod has had its turn.
      */
     public static void registerPictureInPicture(net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent event) {
@@ -47,8 +47,8 @@ public final class PonderCompat {
             return false;
         } catch (ReflectiveOperationException | RuntimeException e) {
             LogUtils.getLogger().warn("Could not check who draws Ponder scenes", e);
-            // the mods known to register it themselves
-            return com.tarbound.compat.create.CreateCompat.loaded() || net.neoforged.fml.ModList.get().isLoaded("slagworks");
+            // Create registers it itself
+            return com.tarbound.compat.create.CreateCompat.loaded();
         }
     }
 

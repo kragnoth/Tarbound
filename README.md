@@ -6,11 +6,12 @@ By Kragnoth. MIT licensed (see `LICENSE`).
 
 ---
 
-## This branch: 26.1.2
+## This branch (`main`): 26.1.2
+
+The 1.21.1 version is on the branch `1.21.1`.
 
 A native 26.1.2 port of 0.67.0: the NeoForge transfer API instead of item / fluid handlers, `ValueOutput` /
-`ValueInput` saves, render states, 26.1 recipe access. It is the same code that runs inside the Slagworks mod (tested in
-game there on 2026-12-20, everything below the "Create" notes), split back out as its own mod. What changed from 1.21.1:
+`ValueInput` saves, render states, 26.1 recipe access. What changed from 1.21.1:
 
 - **Worlds from 1.21.1 don't carry over** (block entities save in a new format).
 - **Not in this version:** EMI (JEI only for now; REI still isn't supported), the Mekanism inventory hook (Mekanism
@@ -21,8 +22,6 @@ game there on 2026-12-20, everything below the "Create" notes), split back out a
   library on 26.1.2 (`ponder` + `catnip`), so the scenes work without Create. Tarbound works around four bugs in
   Ponder / Catnip 1.0.52+mc26.1.2 (`compat/ponder/PonderCompat`, `CatnipArgumentTypes`), and leaves each one alone
   if another mod already fixed it.
-- **Slagworks** already has Tarbound built in. The two load together, but you get two copies of everything and shared
-  recipes give Slagworks' items, so use one or the other.
 
 Build: Java 25, `./gradlew build`. Dev runs add Jade, JEI and Ponder (`dev_jade`, `dev_recipe_viewer`, `dev_ponder`).
 

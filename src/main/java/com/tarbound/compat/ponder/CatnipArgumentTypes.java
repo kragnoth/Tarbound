@@ -15,7 +15,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * Catnip 1.0.52+mc26.1.2 (Ponder's library) uses three command argument types it never registers, so with Ponder installed
  * nobody can join a world ("Unrecognized argument type ... ModIdArgument"). Register them, unless Catnip or another mod
- * with the same workaround (creating-minamalism, Slagworks) already has: listen with the lowest priority. Only touched
+ * with the same workaround (as Create has) already has: listen with the lowest priority. Only touched
  * when Catnip is installed. Remove once Catnip registers them.
  */
 public final class CatnipArgumentTypes {

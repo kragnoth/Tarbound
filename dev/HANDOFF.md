@@ -110,8 +110,8 @@ and 6-field groups) live in `compile-kit/stubs`; extend them when a new API is m
   playground has a three-block floor (y 0-2). `util/SameSlots` replaces the "same ItemStack object" dedupe, which can't
   work on the transfer API (stacks are built per read): it takes one item in a rolled-back transaction and sees what
   else changes. `PonderCompat` / `CatnipArgumentTypes` register with `EventPriority.LOWEST` and only if nobody else did.
-  Checked with the built jar: server playtests and a client joining a world, alone, with JEI + Jade + Ponder, with
-  creating-minamalism (mod id `create`), and with Slagworks (`dayOneRecipes` fails there: same recipe in both mods).
+  Checked with the built jar: server playtests and a client joining a world, alone, with JEI + Jade + Ponder, and with
+  creating-minamalism (mod id `create`).
 - **0.67.0-alpha**: the Steward (`entity/Steward`, stationary PathfinderMob, MISC category, invulnerable except creative
   players and bypass-invulnerability damage). Implements `OrderVessel`, so multi-step crafts run as an order it holds
   itself (`CraftOrder.vesselEntity` = its UUID; the font finds it with `ServerLevel.getEntity` and waits for

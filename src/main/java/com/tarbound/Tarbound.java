@@ -31,7 +31,7 @@ public final class Tarbound {
         init(modBus, container);
     }
 
-    /** Registers everything (also callable from a host mod that embeds Tarbound, as Slagworks does). */
+    /** Registers everything (also callable from a host mod that embeds Tarbound). */
     public static void init(IEventBus modBus, ModContainer container) {
         ModDataComponents.COMPONENTS.register(modBus);
         ModFluids.FLUID_TYPES.register(modBus);
