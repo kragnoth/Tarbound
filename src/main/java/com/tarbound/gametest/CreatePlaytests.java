@@ -685,6 +685,43 @@ public final class CreatePlaytests {
         });
     }
 
+    /** Four spouts to one press: the spouts work side by side, the sheets queue for the press, and no more are started than asked for. */
+    @GameTest(templateNamespace = Tarbound.MODID, template = PLAYGROUND, timeoutTicks = 2400)
+    public static void createAssemblyManySpoutsOnePress(GameTestHelper h) {
+        Item dust = item("powdered_obsidian"), sheet = item("sturdy_sheet");
+        ScryingFontBlockEntity font = base(h, 5, new ItemStack(dust, 8), new ItemStack(Items.CANDLE, 2));
+        BlockPos tank = new BlockPos(4, 3, 10);
+        h.setBlock(tank, block("fluid_tank"));
+        pressStation(h);
+        ContractData contract = ContractData.of(List.of(List.of(of(dust))), List.of(of(sheet)), List.of(new FluidStack(Fluids.LAVA, 500)), List.of());
+        List<BlockPos> spouts = List.of(new BlockPos(3, 5, 6), new BlockPos(5, 5, 6), new BlockPos(7, 5, 6), new BlockPos(9, 5, 6));
+        for (BlockPos spout : spouts) {
+            h.setBlock(spout.below(2), block("depot"));
+            h.setBlock(spout, block("spout"));
+            install(h, reliquaryOn(h, RADIO, spout, Direction.UP), contractItem(contract));
+        }
+        install(h, reliquaryOn(h, RADIO, PRESS, Direction.UP), contractItem(contract));
+        h.runAfterDelay(5, () -> h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(tank), Direction.UP)
+                .fill(new FluidStack(Fluids.LAVA, 4000), IFluidHandler.FluidAction.EXECUTE));
+        request(h, font, PRESS, 6);
+        nothingThrownOut(h);
+        int[] most = {0};
+        h.onEachTick(() -> {
+            int busy = 0;
+            for (BlockPos spout : spouts) {
+                var depot = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(spout.below(2)), Direction.UP);
+                busy += depot != null && !depot.getStackInSlot(0).isEmpty() ? 1 : 0;
+            }
+            most[0] = Math.max(most[0], busy);
+            h.assertTrue(pool(font, dust) >= 2, "it started more than the six asked for");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(pool(font, sheet) == 6 && font.jobs().isEmpty(), "sheets: " + pool(font, sheet) + ", unfinished " + halfMade(font) + ";" + refusal(font));
+            h.assertTrue(pool(font, dust) == 2 && halfMade(font) == 0 && font.network().fluidAmount(new FluidStack(Fluids.LAVA, 1)) == 1000, "something is left over");
+            h.assertTrue(most[0] >= 3, "only " + most[0] + " spouts worked at once");
+        });
+    }
+
     /** One deployer for two parts, two loops, two at once: every part arrives when its step does, and none too many. */
     @GameTest(templateNamespace = Tarbound.MODID, template = PLAYGROUND, timeoutTicks = 3600)
     public static void createAssemblyLoops(GameTestHelper h) {
