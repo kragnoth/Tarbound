@@ -32,7 +32,16 @@ repositories {
     maven {
         name = 'CreateMod (Ponder)'
         url = 'https://maven.createmod.net'
-        content { includeGroup 'net.createmod.ponder' }
+        content {
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'com.simibubi.create'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
+    maven {
+        name = 'Registrate'
+        url = 'https://maven.ithundxr.dev/snapshots'
+        content { includeGroup 'com.tterrag.registrate' }
     }
 }
 
@@ -60,6 +69,14 @@ dependencies {
     // Ponder (ships inside Create) is optional: the "hold W" tutorial scenes. Compile against it only;
     // to see the scenes, run with Create installed (Ponder alone also needs Flywheel at runtime).
     compileOnly("net.createmod.ponder:Ponder-NeoForge-${minecraft_version}:${ponder_version}") { transitive = false }
+    // Create is optional: compat/create/linked compiles against it and is only loaded when it's installed.
+    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    compileOnly("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}") { transitive = false }
+    // Playtests with Create (it wants a newer NeoForge): ./gradlew runGameTestServer -Pdev_create=true -Pneo_version=21.1.238
+    if (project.dev_create == 'true') {
+        localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
+    }
 
     // Pick which viewer `runClient` launches with: jei, emi, or none (gradle.properties: dev_recipe_viewer).
     if (project.dev_recipe_viewer == 'jei') {

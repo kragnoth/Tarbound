@@ -188,6 +188,9 @@ public class ReliquaryBlock extends Block implements EntityBlock {
         if (com.tarbound.contract.StationContracts.kindOf(st) != null) {
             return true; // crafting tables, stonecutters, composters
         }
+        if (com.tarbound.compat.create.CreateCompat.worksAt(level, pos) != null || com.tarbound.compat.create.CreateCompat.isBurner(st)) {
+            return true; // mixers, presses and crushing wheels work in another block; a Blaze Burner only takes heat
+        }
         BlockEntity be = st.hasBlockEntity() ? level.getBlockEntity(pos) : null;
         if (be == null || be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
                 || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity

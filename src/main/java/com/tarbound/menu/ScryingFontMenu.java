@@ -424,7 +424,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             }
             List<TrayPayload.Tank> tanks = new ArrayList<>();
             if (!b.isStation()) {
-                var fh = com.tarbound.network.MachineAccess.fluids(level, b.pos());
+                var fh = com.tarbound.network.MachineAccess.fluids(level, b.tanksAt());
                 for (int t = 0; fh != null && t < fh.getTanks() && t < TrayPayload.Tank.MAX; t++) {
                     tanks.add(new TrayPayload.Tank(fh.getFluidInTank(t).copy(), fh.getTankCapacity(t)));
                 }
@@ -1096,7 +1096,7 @@ public class ScryingFontMenu extends AbstractContainerMenu {
             }
         };
         ScryingFontBlockEntity loadingFont = fontEntity();
-        net.minecraft.world.item.crafting.ShapedRecipe pattern = com.tarbound.compat.create.CrafterGrid.isCrafter(machine.state())
+        net.minecraft.world.item.crafting.ShapedRecipe pattern = com.tarbound.compat.create.CreateCompat.isCrafter(machine.state())
                 ? com.tarbound.compat.create.CrafterGrid.recipeFor(serverPlayer.level(), inputs) : null;
         Component error = pattern != null
                 ? com.tarbound.compat.create.CrafterGrid.load(serverPlayer.level(), pos, pattern, inputs, playerSource)

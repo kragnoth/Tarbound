@@ -84,7 +84,7 @@ public final class MachineLoader {
             return loadInner(level, machine, inputs, fluids, source);
         }
         StringBuilder before = new StringBuilder();
-        IFluidHandler tanks = fluids.isEmpty() ? null : MachineAccess.fluids(level, machine.pos());
+        IFluidHandler tanks = fluids.isEmpty() ? null : MachineAccess.fluids(level, machine.tanksAt());
         for (FluidStack f : fluids) {
             before.append(" | wants ").append(com.tarbound.TarboundDebug.fluid(f)).append(", pool has ").append(source.fluidAmount(f))
                     .append("mB; machine ").append(com.tarbound.TarboundDebug.tanks(tanks, f));
@@ -118,7 +118,7 @@ public final class MachineLoader {
         // Fluids: the machine must take each whole amount, and the source must have it.
         IFluidHandler tanks = null;
         if (!fluids.isEmpty()) {
-            tanks = MachineAccess.fluids(level, machine.pos());
+            tanks = MachineAccess.fluids(level, machine.tanksAt());
             if (tanks == null) {
                 return Component.translatable("gui.tarbound.fill.no_tanks", machineName);
             }

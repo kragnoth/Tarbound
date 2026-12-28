@@ -203,7 +203,17 @@ Machines don't join the pool just by touching tar, so their slots don't get mixe
 - **Comparators:** a comparator against a Reliquary reads the machine it faces, as if it were against the machine.
 - **Pipes and hoppers** on a Reliquary reach the machine it faces exactly as they would on the face the Reliquary covers, nothing more.
 
-**Create crushing wheels:** put the Reliquary on a chute above the wheels, and route what comes out the bottom into storage. The millstone works with a Reliquary directly on top.
+**Create crushing wheels:** put the Reliquary right on one of the wheels and it feeds the gap between them. What's ground falls out of the bottom as usual, so have tar below, or a chute or belt into storage. A Reliquary on a chute above the wheels works too. The millstone works with a Reliquary directly on top.
+
+**Create mixers and presses:** put the Reliquary on the Mechanical Mixer or Press and it works the basin beneath: ingredients and fluids go into the basin, and what the contract makes comes back out of it. A Reliquary on the basin itself still works (and goes first if both have one). A press over a depot uses the depot.
+
+**Create Blaze Burners:** put a Reliquary against a burner that has a blaze in it, and Spirit heats it while the basin on top holds a heated recipe and the mixer or press is turning. It costs the same as keeping a furnace lit. It never superheats, so blaze cakes still matter, and it doesn't heat boilers.
+
+**Create sequenced assembly:** tracks, sturdy sheets, precision mechanisms and the like run from one kind of contract over several stations. A station is a depot with a press, spout or deployer two blocks above it (turning, the gap left free, the deployer facing down), or a saw facing up. Build one for each kind of step, and give each a Reliquary (on the tool, or on the side of the depot) holding a contract for the recipe. One deployer can place all the parts, and more stations share the work.
+
+**Create packages:** put a Packager on the radio and every package it gets is opened straight into storage. If the whole package doesn't fit, it stays packed and waits. It only unpacks: to send things out of storage, put a packager on a chest the radio uses.
+
+**Create display boards:** put a Display Link on the radio and pick what it shows on a board or sign: the biggest stacks in storage, the running jobs, or how much Spirit is left.
 
 **Create Mechanical Crafters:** build the grid the normal Create way (crafters facing the same way, pointing into each other, turning), put a tuned Reliquary on any one crafter, and give it a contract written from the mechanical crafting recipe in JEI/EMI. Tarbound finds a spot on the grid where the recipe's pattern fits, puts one item in each crafter it needs (gaps in the pattern can sit over empty crafters; it starts the grid itself), and Create crafts it. Mirrored spots are only used when the recipe allows them. The result comes out of the last crafter the usual Create way, so put a chest the radio sees (over the tar, or on an antenna) or a belt in front of it. A job that can't load says why when you hover it: the grid isn't turning, is still busy, has no spot big enough for the pattern, or the crafters aren't one connected grid. Big patterns fit in one contract: when a recipe has more than 9 cells (a crushing wheel has 21), the lectern folds them into one input per ingredient with a count (16 andesite, 4 planks, 1 stone) and the Reliquary lays them back out cell by cell. A pattern with more than 9 *different* ingredients can't be written; JEI/EMI says so. JEI/EMI's + at the radio loads one craft into a bound grid the same way.
 
@@ -325,7 +335,7 @@ Shift-right-click your radio with the board to tune it, then right-click anywher
 
 - **Crafting Tweaks:** rotate and balance buttons next to the radio's crafting grid (and its hotkeys). Its clear button is turned off; the radio's own × clears the grid into storage. Set up by `craftingtweaks/grids/tarbound.json`, no code.
 - **JEI / EMI:** fill the crafting grid or a machine from a recipe, write contracts, R/U lookups on pool items, and search sync.
-- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, item vault support, and Ponder scenes for everything.
+- **Create:** plant wax, Weakened Souls from crushing soul sand and blaze burners, chute and belt handling, item vault support, Ponder scenes for everything, Mechanical Crafter grids, mixers, presses and crushing wheels, heat for Blaze Burners, sequenced assembly, packages and display boards. Each part has its own switch in the config.
 - **Ponder:** hold W over the radio for the full tutorial, or over any other Tarbound item for its part. All scenes are also under "Tarbound" in the Ponder index.
 - **Jade:** shows what a radio has bound, its Spirit and jobs, what a Reliquary is tuned to, and whether an antenna is in range.
 
@@ -378,7 +388,7 @@ Tallow drops are added to the cow and pig loot tables with a NeoForge loot modif
 | spirit | `spiritCosts` true, `spiritCapacity` 4000, `jobOpCost` 1, `stationCraftCost` 1, `standingOpCost` 1, `spiritFireCost` 4, `boardCostPerSecond` 1, `machinePower` true, `fePerSpirit` 20000 |
 | energy | `batteryCapacity` 1000 |
 | transient_antenna | `transientInterval` 10 ticks, `transientItemsPerOp` 64, `transientFluidPerOp` 1000, `transientFePerOp` 10000 |
-| create | `machinesArentStorage` false: Create's machines, packagers, ports, stock tickers and stations stay out of the pool when they touch the tar |
+| create | `createSupport` true (all of it), `mechanicalCrafters` true, `basinMachines` true, `machinesArentStorage` false: Create's machines, packagers, ports, stock tickers and stations stay out of the pool when they touch the tar, `displayBoards` true, `crushingWheels` true, `packages` true, `sequencedAssembly` true, `blazeBurners` true, `blazeBurnerCost` 4 Spirit per 200 ticks |
 
 Set `spiritCosts` to false to make all automation free.
 
@@ -393,7 +403,7 @@ If loading machines, fluids or Transient Antennas misbehave, an op can run **`/t
 - **Playtests:** `./gradlew runGameTestServer` boots a headless server and plays through the mod: 20 game tests in `com.tarbound.gametest` build little bases (tar, chests, the radio, tuned Reliquaries on vanilla furnaces and crafting tables, Shades, antennas, seeps) and check that jobs, orders and standing contracts finish by themselves without losing or duplicating items, plus Spirit running out, storage filling up, a Reliquary broken mid-job, the hoard, tar swallowing, saving and loading, and that every survival item has a recipe path from vanilla. Results are in the console (`All N required tests passed`); `[playtest]` lines narrate. The tests and their template (`dev/make_gametest_template.py`) stay out of the jar.
 - `dev_recipe_viewer` in `gradle.properties` picks what `runClient` loads: `jei`, `emi` or `none`. `dev_jade` adds Jade.
 - Ponder is compile-only. Drop Create into the run's `mods` folder to see the scenes.
-- **Playtests with Create:** put a Create jar in `run/mods` and run `./gradlew runGameTestServer -Pneo_version=21.1.265` (Create 6.0.11 needs NeoForge 21.1.219 or newer); the crafter grid tests run instead of skipping. They use a dev-only recipe (`data/tarbound/recipe/gametest/`) that stays out of the jar.
+- **Playtests with Create:** `./gradlew runGameTestServer -Pdev_create=true -Pneo_version=21.1.238` adds the tests in `CreatePlaytests` (Create needs NeoForge 21.1.219 or newer). Their dev-only recipes (`data/tarbound/recipe/gametest/`) stay out of the jar. `compat/create/linked` compiles against Create but is only loaded when it's installed.
 - **Ponder tools** (in `dev/`):
   - `make_ponder_nbt.py` builds every scene's schematic. Each scene's comment in `TarboundScenes.java` lists the block positions it expects.
   - `gen_ponder_lang.py` rebuilds the Ponder lang keys from the text in the scene code. Edit the English there, then run it.

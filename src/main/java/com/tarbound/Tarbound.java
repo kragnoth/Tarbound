@@ -43,6 +43,9 @@ public final class Tarbound {
         ModCreativeTabs.TABS.register(modBus);
         com.tarbound.registry.ModStructures.TYPES.register(modBus);
 
+        com.tarbound.compat.create.CreateCompat.registerDisplays(modBus);
+        com.tarbound.compat.create.CreateCompat.registerPackages(modBus);
+
         modBus.addListener(TarboundPayloads::register);
         modBus.addListener(Tarbound::registerCapabilities);
         modBus.addListener(Tarbound::addToVanillaBlockEntities);

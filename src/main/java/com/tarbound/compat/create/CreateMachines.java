@@ -18,7 +18,7 @@ public final class CreateMachines {
 
     /** A Create machine the pool has to leave alone. Off unless the server config says so: older bases may keep things in one. */
     public static boolean isMachine(BlockState state) {
-        if (!TarboundConfig.SERVER.createMachinesArentStorage.get()) {
+        if (!TarboundConfig.SERVER.createSupport.get() || !TarboundConfig.SERVER.createMachinesArentStorage.get()) {
             return false;
         }
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());

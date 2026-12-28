@@ -183,6 +183,9 @@ public final class CrafterGrid {
         if (root == null || !a.crafterClass.isInstance(root)) {
             return Component.translatable("gui.tarbound.fill.no_machine");
         }
+        if (!wholeGridLoaded(level, pos)) {
+            return Component.translatable("gui.tarbound.crafter.not_loaded");
+        }
         List<BlockEntity> chain = a.chain(root);
         if (chain.isEmpty()) {
             return Component.translatable("gui.tarbound.crafter.broken_chain");
@@ -323,6 +326,25 @@ public final class CrafterGrid {
         // Gaps over crafters: start the grid the way a redstone pulse would (a full grid starts by itself).
         a.start(root);
         return null;
+    }
+
+    /** Create reads a crafter's neighbours without asking whether they're loaded, which would load their chunk. */
+    private static boolean wholeGridLoaded(Level level, BlockPos root) {
+        Set<BlockPos> seen = new HashSet<>(Set.of(root));
+        List<BlockPos> todo = new ArrayList<>(seen);
+        while (!todo.isEmpty() && seen.size() <= MAX_CRAFTERS) {
+            BlockPos at = todo.remove(todo.size() - 1);
+            for (Direction d : Direction.values()) {
+                BlockPos p = at.relative(d);
+                if (!level.isLoaded(p)) {
+                    return false;
+                }
+                if (isCrafter(level.getBlockState(p)) && seen.add(p)) {
+                    todo.add(p);
+                }
+            }
+        }
+        return true;
     }
 
     private static ItemStack firstItem(Ingredient ing) {

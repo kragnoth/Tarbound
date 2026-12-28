@@ -53,7 +53,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Tarbound.MODID)
 @PrefixGameTestTemplate(false)
 public final class TarboundPlaytests {
-    private static final String PLAYGROUND = "gametest/playground";
+    static final String PLAYGROUND = "gametest/playground";
     /** The tar trench: x 2..12 along z = 4, at y 2. */
     private static final int TRENCH_Z = 4;
 
@@ -67,12 +67,12 @@ public final class TarboundPlaytests {
         }
     }
 
-    private static ScryingFontBlockEntity radio(GameTestHelper h, BlockPos rel) {
+    static ScryingFontBlockEntity radio(GameTestHelper h, BlockPos rel) {
         h.setBlock(rel, ModBlocks.SCRYING_FONT.get());
         return h.getBlockEntity(rel);
     }
 
-    private static Container chest(GameTestHelper h, BlockPos rel, ItemStack... items) {
+    static Container chest(GameTestHelper h, BlockPos rel, ItemStack... items) {
         h.setBlock(rel, Blocks.CHEST);
         Container c = h.getBlockEntity(rel);
         for (int i = 0; i < items.length; i++) {
@@ -106,7 +106,7 @@ public final class TarboundPlaytests {
     }
 
     /** Places a tuned Reliquary against the {@code face} of the machine at {@code machineRel}. @return its position */
-    private static BlockPos reliquaryOn(GameTestHelper h, BlockPos radioRel, BlockPos machineRel, Direction face) {
+    static BlockPos reliquaryOn(GameTestHelper h, BlockPos radioRel, BlockPos machineRel, Direction face) {
         ItemStack r = tuned(h, ModItems.RELIQUARY.get(), 1, radioRel);
         useOn(h, player(h, false), r, machineRel, face);
         BlockPos at = machineRel.relative(face);
@@ -118,12 +118,12 @@ public final class TarboundPlaytests {
      * Whoever asks the radio for jobs: a NeoForge fake player (not in the player list, so mods that sync to every
      * player, like Create, leave it alone).
      */
-    private static ServerPlayer requester(GameTestHelper h) {
+    static ServerPlayer requester(GameTestHelper h) {
         return net.neoforged.neoforge.common.util.FakePlayerFactory.get(h.getLevel(),
                 new com.mojang.authlib.GameProfile(java.util.UUID.fromString("7a6b0c1e-0000-4000-8000-00007a2b0e1d"), "[TarboundPlaytest]"));
     }
 
-    private static ItemStack contractItem(ContractData data) {
+    static ItemStack contractItem(ContractData data) {
         ItemStack s = new ItemStack(ModItems.SPIRIT_CONTRACT.get());
         s.set(ModDataComponents.CONTRACT.get(), data);
         return s;
@@ -139,7 +139,7 @@ public final class TarboundPlaytests {
         return s;
     }
 
-    private static void install(GameTestHelper h, BlockPos reliquaryRel, ItemStack contract) {
+    static void install(GameTestHelper h, BlockPos reliquaryRel, ItemStack contract) {
         ReliquaryBlockEntity r = h.getBlockEntity(reliquaryRel);
         r.contractInventory().setStackInSlot(0, contract);
     }
@@ -149,12 +149,12 @@ public final class TarboundPlaytests {
     }
 
     /** The radio's own menu, opened by a (fake) player, so jobs and orders go through the real request code. */
-    private static ScryingFontMenu menu(GameTestHelper h, ServerPlayer sp, BlockPos radioRel) {
+    static ScryingFontMenu menu(GameTestHelper h, ServerPlayer sp, BlockPos radioRel) {
         BlockPos abs = h.absolutePos(radioRel);
         return new ScryingFontMenu(0, sp.getInventory(), ContainerLevelAccess.create(h.getLevel(), abs), abs);
     }
 
-    private static long pool(ScryingFontBlockEntity font, Item item) {
+    static long pool(ScryingFontBlockEntity font, Item item) {
         return font.network().countContents().getOrDefault(ItemKey.of(new ItemStack(item)), 0L);
     }
 
@@ -178,7 +178,7 @@ public final class TarboundPlaytests {
         Tarbound.LOGGER.info("[playtest] {}: {}", test, msg);
     }
 
-    private static String jobsLine(ScryingFontBlockEntity font) {
+    static String jobsLine(ScryingFontBlockEntity font) {
         StringBuilder b = new StringBuilder();
         for (ContractJob j : font.jobs()) {
             b.append(" #").append(j.id()).append(' ').append(j.contract().primaryOutput().getHoverName().getString()).append(' ')
@@ -746,183 +746,6 @@ public final class TarboundPlaytests {
 
     // ------------------------------------------------------------------------------------------ 14. Create
 
-    /**
-     * Create's Mechanical Crafter (only with Create installed): a 3x5 crafter grid, a Reliquary on one crafter, an
-     * Extendo Grip contract (a pattern with gaps and no mirroring). Tarbound lays the pattern onto the grid, Create
-     * crafts, and the grips come out of the last crafter into a chest the radio sees.
-     */
-    @GameTest(template = PLAYGROUND, timeoutTicks = 2400)
-    public static void createCrafterGrid(GameTestHelper h) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
-            h.succeed(); // nothing to test without Create
-            return;
-        }
-        var reg = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
-        net.minecraft.world.level.block.Block crafterBlock = reg.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafter"));
-        net.minecraft.world.level.block.Block motor = reg.get(ResourceLocation.fromNamespaceAndPath("create", "creative_motor"));
-        Item hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "brass_hand"));
-        Item mech = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "precision_mechanism"));
-        Item brass = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "brass_ingot"));
-        Item grip = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "extendo_grip"));
-
-        for (int x = 2; x <= 5; x++) {
-            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get()); // tar along the grid's row, under radio, store and output
-        }
-        BlockPos radioPos = new BlockPos(2, 3, 10);
-        ScryingFontBlockEntity font = radio(h, radioPos);
-        chest(h, new BlockPos(3, 3, 10), new ItemStack(hand, 2), new ItemStack(mech, 2), new ItemStack(brass, 2),
-                new ItemStack(Items.STICK, 12), new ItemStack(Items.CANDLE, 2));
-
-        // The grid: x 6..8, y 3..7, z 10, facing south (fronts toward +z). Columns hand down; the bottom row hands west
-        // to the last crafter at x 6, which puts the grip into a chest at x 5.
-        Direction facing = Direction.SOUTH;
-        net.minecraft.world.level.block.state.BlockState base = crafterBlock.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
-        String down = pointingToward(base, Direction.DOWN);
-        String west = pointingToward(base, Direction.WEST);
-        h.assertTrue(down != null && west != null, "couldn't work out the crafter's pointing values");
-        for (int x = 6; x <= 8; x++) {
-            for (int y = 3; y <= 7; y++) {
-                h.setBlock(new BlockPos(x, y, 10), withPointing(base, y == 3 ? west : down));
-            }
-        }
-        // Crafters turn like small cogs: a cogwheel beside the grid (same axis), driven by a creative motor behind it.
-        net.minecraft.world.level.block.Block cog = reg.get(ResourceLocation.fromNamespaceAndPath("create", "cogwheel"));
-        h.setBlock(new BlockPos(9, 3, 10), cog.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS,
-                net.minecraft.core.Direction.Axis.Z));
-        h.setBlock(new BlockPos(9, 3, 9), motor.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.SOUTH));
-        BlockPos out = new BlockPos(5, 3, 10);
-        chest(h, out); // over the tar: the grips land straight in storage
-
-        BlockPos crafter = new BlockPos(7, 5, 10);
-        BlockPos rel = reliquaryOn(h, radioPos, crafter, Direction.NORTH);
-        List<List<ItemStack>> ins = List.of(List.of(new ItemStack(brass)), List.of(new ItemStack(mech)), List.of(new ItemStack(Items.STICK, 6)),
-                List.of(new ItemStack(hand)));
-        install(h, rel, contractItem(ContractData.of(ins, List.of(new ItemStack(grip)))));
-        ServerPlayer sp = requester(h);
-        h.runAfterDelay(20, () -> {
-            menu(h, sp, radioPos).requestJob(sp, h.absolutePos(crafter), 0, 2);
-            h.assertTrue(!font.jobs().isEmpty(), "the crafter job was refused:" + jobsLine(font));
-        });
-        h.onEachTick(() -> {
-            if (h.getTick() % 100 == 0) {
-                ContractJob j = font.jobs().isEmpty() ? null : font.jobs().get(0);
-                note("createCrafterGrid", "t" + h.getTick() + jobsLine(font) + (j != null && j.refusal() != null ? " refusal: " + j.refusal().getString() : "")
-                        + " grips " + pool(font, grip));
-                StringBuilder sp2 = new StringBuilder();
-                for (BlockPos p : List.of(new BlockPos(9, 3, 9), new BlockPos(9, 3, 10), new BlockPos(7, 3, 10), new BlockPos(7, 5, 10))) {
-                    BlockEntity be = h.getLevel().getBlockEntity(h.absolutePos(p));
-                    try {
-                        sp2.append(p.toShortString()).append('=').append(be == null ? "none" : be.getClass().getMethod("getSpeed").invoke(be)).append(' ');
-                    } catch (ReflectiveOperationException e) {
-                        sp2.append(p.toShortString()).append("=? ");
-                    }
-                }
-                Container oc = h.getBlockEntity(out);
-                StringBuilder inv = new StringBuilder();
-                for (int i = 0; i < oc.getContainerSize(); i++) {
-                    if (!oc.getItem(i).isEmpty()) {
-                        inv.append(oc.getItem(i)).append(' ');
-                    }
-                }
-                StringBuilder ents = new StringBuilder();
-                for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, 0, 0))).inflate(20))) {
-                    ents.append(e.getItem()).append('@').append(h.relativePos(e.blockPosition()).toShortString()).append(' ');
-                }
-                note("createCrafterGrid", "speeds " + sp2 + "| out chest: " + inv + "| loose items: " + ents + "| sticks " + pool(font, Items.STICK));
-            }
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(pool(font, grip) == 2, "grips: " + pool(font, grip) + ";" + jobsLine(font));
-            h.assertTrue(pool(font, Items.STICK) == 0 && pool(font, brass) == 0, "leftovers: sticks " + pool(font, Items.STICK));
-        });
-    }
-
-    /**
-     * Handedness: a lopsided pattern that may not be mirrored (a dev-only recipe, dirt+cobble over sand -> sponge) on a
-     * 2x2 grid with one crafter left empty. Laid out the wrong way round, Create would throw the items out instead.
-     */
-    @GameTest(template = PLAYGROUND, timeoutTicks = 1200)
-    public static void createCrafterHandedness(GameTestHelper h) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
-            h.succeed();
-            return;
-        }
-        var reg = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
-        net.minecraft.world.level.block.Block crafterBlock = reg.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafter"));
-        net.minecraft.world.level.block.Block motor = reg.get(ResourceLocation.fromNamespaceAndPath("create", "creative_motor"));
-        net.minecraft.world.level.block.Block cog = reg.get(ResourceLocation.fromNamespaceAndPath("create", "cogwheel"));
-        for (int x = 2; x <= 5; x++) {
-            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get());
-        }
-        BlockPos radioPos = new BlockPos(2, 3, 10);
-        ScryingFontBlockEntity font = radio(h, radioPos);
-        chest(h, new BlockPos(3, 3, 10), new ItemStack(Items.DIRT, 3), new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.SAND, 3),
-                new ItemStack(Items.CANDLE, 1));
-        // Facing north this time (the other handedness from the grip test). Column x 6..7, y 3..4; the bottom row hands
-        // west into the last crafter at x 6, which puts the sponge into the chest at x 5.
-        net.minecraft.world.level.block.state.BlockState base = crafterBlock.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
-        String down = pointingToward(base, Direction.DOWN);
-        String west = pointingToward(base, Direction.WEST);
-        for (int x = 6; x <= 7; x++) {
-            for (int y = 3; y <= 4; y++) {
-                h.setBlock(new BlockPos(x, y, 10), withPointing(base, y == 3 ? west : down));
-            }
-        }
-        h.setBlock(new BlockPos(8, 3, 10), cog.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS,
-                net.minecraft.core.Direction.Axis.Z));
-        h.setBlock(new BlockPos(8, 3, 11), motor.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.NORTH));
-        chest(h, new BlockPos(5, 3, 10));
-        BlockPos crafter = new BlockPos(7, 4, 10);
-        BlockPos rel = reliquaryOn(h, radioPos, crafter, Direction.UP);
-        List<List<ItemStack>> ins = List.of(List.of(new ItemStack(Items.DIRT)), List.of(new ItemStack(Items.COBBLESTONE)), List.of(new ItemStack(Items.SAND)));
-        install(h, rel, contractItem(ContractData.of(ins, List.of(new ItemStack(Items.SPONGE)))));
-        ServerPlayer sp = requester(h);
-        h.runAfterDelay(20, () -> menu(h, sp, radioPos).requestJob(sp, h.absolutePos(crafter), 0, 3));
-        h.failIfEver(() -> {
-            for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(7, 3, 10))).inflate(4))) {
-                h.fail("the grid threw " + e.getItem() + " out: the pattern was laid the wrong way round");
-            }
-        });
-        h.succeedWhen(() -> h.assertTrue(pool(font, Items.SPONGE) == 3, "sponges: " + pool(font, Items.SPONGE) + ";" + jobsLine(font)
-                + (font.jobs().isEmpty() || font.jobs().get(0).refusal() == null ? "" : " refusal: " + font.jobs().get(0).refusal().getString())));
-    }
-
-    /** JEI's + at the radio lays the recipe's pattern out over a bound crafter grid, here a lopsided one that may not be mirrored. */
-    @GameTest(template = PLAYGROUND, timeoutTicks = 600)
-    public static void createCrafterFilledFromViewer(GameTestHelper h) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
-            h.succeed();
-            return;
-        }
-        for (int x = 2; x <= 5; x++) {
-            h.setBlock(new BlockPos(x, 2, 10), ModBlocks.TAR.get());
-        }
-        BlockPos radioPos = new BlockPos(2, 3, 10);
-        ScryingFontBlockEntity font = radio(h, radioPos);
-        chest(h, new BlockPos(3, 3, 10), new ItemStack(Items.DIRT), new ItemStack(Items.COBBLESTONE), new ItemStack(Items.SAND));
-        chest(h, new BlockPos(5, 3, 10));
-        net.minecraft.world.level.block.state.BlockState base = createBlock("mechanical_crafter").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
-        for (int x = 6; x <= 7; x++) {
-            for (int y = 3; y <= 4; y++) {
-                h.setBlock(new BlockPos(x, y, 10), withPointing(base, pointingToward(base, y == 3 ? Direction.WEST : Direction.DOWN)));
-            }
-        }
-        h.setBlock(new BlockPos(8, 3, 10), createBlock("cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
-        h.setBlock(new BlockPos(8, 3, 11), createBlock("creative_motor").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.NORTH));
-        BlockPos crafter = new BlockPos(7, 4, 10);
-        reliquaryOn(h, radioPos, crafter, Direction.UP);
-        ServerPlayer sp = requester(h);
-        h.runAfterDelay(20, () -> menu(h, sp, radioPos).fillMachine(sp, h.absolutePos(crafter), List.of(List.of(new ItemStack(Items.DIRT)),
-                List.of(new ItemStack(Items.COBBLESTONE)), List.of(new ItemStack(Items.SAND))), List.of()));
-        h.succeedWhen(() -> h.assertTrue(pool(font, Items.SPONGE) == 1 && pool(font, Items.DIRT) == 0 && pool(font, Items.SAND) == 0,
-                "sponges: " + pool(font, Items.SPONGE) + ", dirt " + pool(font, Items.DIRT) + ", sand " + pool(font, Items.SAND)));
-    }
-
     /** {@code create.machinesArentStorage}: off, a millstone on the tar is storage as before; on, it and the others stay out of the pool. */
     @GameTest(template = PLAYGROUND, timeoutTicks = 100)
     public static void createMachinesArentStorage(GameTestHelper h) {
@@ -1008,32 +831,6 @@ public final class TarboundPlaytests {
 
     /** The crafter "pointing" value whose target is {@code dir} for this facing, by asking Create. */
     @javax.annotation.Nullable
-    private static String pointingToward(net.minecraft.world.level.block.state.BlockState base, Direction dir) {
-        try {
-            var prop = base.getBlock().getStateDefinition().getProperty("pointing");
-            var m = Class.forName("com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock").getMethod("getTargetDirection",
-                    net.minecraft.world.level.block.state.BlockState.class);
-            for (String v : List.of("up", "down", "left", "right")) {
-                if (m.invoke(null, withPointing(base, v)) == dir) {
-                    return v;
-                }
-            }
-        } catch (ReflectiveOperationException e) {
-            return null;
-        }
-        return null;
-    }
-
-    private static net.minecraft.world.level.block.state.BlockState withPointing(net.minecraft.world.level.block.state.BlockState base, String v) {
-        var prop = base.getBlock().getStateDefinition().getProperty("pointing");
-        return set(base, prop, v);
-    }
-
-    private static <T extends Comparable<T>> net.minecraft.world.level.block.state.BlockState set(net.minecraft.world.level.block.state.BlockState s,
-            net.minecraft.world.level.block.state.properties.Property<T> p, String v) {
-        return p.getValue(v).map(val -> s.setValue(p, val)).orElse(s);
-    }
-
     // ------------------------------------------------------------------------------------------ 12. things going wrong
 
     /** Out of Spirit: the job waits (HUNGRY) without touching anything, then finishes once a candle turns up. */

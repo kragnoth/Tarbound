@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "key": {
+    "A": {
+      "item": "minecraft:gravel"
+    },
+    "B": {
+      "item": "minecraft:clay_ball"
+    },
+    "C": {
+      "item": "minecraft:flint"
+    }
+  },
+  "pattern": [
+    "AB",
+    "C "
+  ],
+  "result": {
+    "id": "minecraft:wet_sponge"
+  },
+  "category": "misc",
+  "show_notification": false
+}

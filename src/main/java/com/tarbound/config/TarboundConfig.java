@@ -147,6 +147,15 @@ public final class TarboundConfig {
         public final ModConfigSpec.BooleanValue traceLoading;
         public final ModConfigSpec.IntValue tarSwallowTicks;
         public final ModConfigSpec.BooleanValue createMachinesArentStorage;
+        public final ModConfigSpec.BooleanValue createSupport;
+        public final ModConfigSpec.BooleanValue createCrafters;
+        public final ModConfigSpec.BooleanValue createBasins;
+        public final ModConfigSpec.BooleanValue createDisplays;
+        public final ModConfigSpec.BooleanValue createWheels;
+        public final ModConfigSpec.BooleanValue createPackages;
+        public final ModConfigSpec.BooleanValue createAssembly;
+        public final ModConfigSpec.BooleanValue createBurners;
+        public final ModConfigSpec.IntValue createBurnerCost;
         public final ModConfigSpec.IntValue tarSwallowRetryTicks;
 
         Server(ModConfigSpec.Builder b) {
@@ -304,11 +313,32 @@ public final class TarboundConfig {
                     .defineInRange("tarSwallowRetryTicks", 100, 5, 6000);
             b.pop();
             b.push("create");
+            createSupport = b.comment("Everything in this section at once. None of it does anything without Create installed. Switched off, Create's",
+                            "machines still work through their plain item and fluid access.")
+                    .define("createSupport", true);
+            createCrafters = b.comment("A Reliquary on one Mechanical Crafter works the whole grid: a contract's pattern is laid out over it.")
+                    .define("mechanicalCrafters", true);
+            createBasins = b.comment("A Reliquary on a Mechanical Mixer or Press works the basin beneath it, as if it were on the basin.")
+                    .define("basinMachines", true);
             createMachinesArentStorage = b.comment("Create's machines (basins, millstones, saws, deployers, crafters, item drains, spouts, crushing wheels) and its",
                             "packagers, ports, stock tickers and stations don't join the pool when they touch the tar, so nothing gets put away",
                             "into a millstone. Like any machine they need a Reliquary then. Off by default, because it takes basins and the like",
                             "that are used as storage out of the pool of bases you already have.")
                     .define("machinesArentStorage", false);
+            createDisplays = b.comment("A Display Link on a radio can show what's in storage, the running jobs, or the Spirit left.")
+                    .define("displayBoards", true);
+            createWheels = b.comment("A Reliquary on a crushing wheel feeds the gap it grinds in.")
+                    .define("crushingWheels", true);
+            createPackages = b.comment("A packager on a radio opens the packages it gets into the radio's storage, each one whole or not at all.")
+                    .define("packages", true);
+            createAssembly = b.comment("Contracts for sequenced assembly run over several stations: a depot under a press, spout or deployer, or a saw, each",
+                            "with a Reliquary holding the contract. The radio brings every step its part and carries the item between them.")
+                    .define("sequencedAssembly", true);
+            createBurners = b.comment("A Reliquary on a Blaze Burner heats it with Spirit while the basin on top holds a heated recipe and its mixer or",
+                            "press turns. Never superheats: that still takes blaze cakes.")
+                    .define("blazeBurners", true);
+            createBurnerCost = b.comment("Spirit per 200 ticks of that heat. The default is what Spirit Fire costs in a furnace (spirit.spiritFireCost).")
+                    .defineInRange("blazeBurnerCost", 4, 0, 10_000);
             b.pop();
         }
     }

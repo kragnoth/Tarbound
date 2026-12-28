@@ -26,7 +26,9 @@ public final class TarboundClient {
     private static final ResourceLocation ESSENCE_STILL = Tarbound.id("block/essence_of_the_void_still");
     private static final ResourceLocation ESSENCE_FLOW = Tarbound.id("block/essence_of_the_void_flow");
 
-    public TarboundClient(IEventBus modBus) {
+    public TarboundClient(IEventBus modBus, net.neoforged.fml.ModContainer container) {
+        container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
         modBus.addListener(TarboundClient::registerScreens);
         modBus.addListener(TarboundClient::registerClientExtensions);
         modBus.addListener(TarboundClient::clientSetup);
